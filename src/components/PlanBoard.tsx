@@ -59,8 +59,8 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
                 <th>육성율</th>
                 <th>출하예상</th>
                 {weeks.map((w) => (
-                  <th key={w} className={w === thisWeek ? 'today' : ''}>
-                    {md(addDays(w, 1))}~{md(addDays(w, 5))}<br /><span className="font-normal">{w === thisWeek ? '이번 주' : '월~금'}</span>
+                  <th key={w} className={w === thisWeek ? 'today' : ''} title={`${md(w)}(일) ~ ${md(addDays(w, 6))}(토) 주, 출하는 월~금`}>
+                    {md(w)}<br /><span className="font-normal">{w === thisWeek ? '이번 주' : '주'}</span>
                   </th>
                 ))}
               </tr>
