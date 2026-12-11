@@ -82,10 +82,12 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
                 const raw = lot.vaccines[v.key] || '';
                 const due = dueLabel(v.key, lot.inDate);
                 return (
-                  <Field key={v.key} label={`${v.label}${due ? ` · 예정 ${due}` : ''}${raw === 'x' ? ' · 완료(안 함)' : raw && !isDate(raw) ? ` · 기존 '${raw}'` : ''}`}>
+                  <Field key={v.key} label={`${v.label}${due ? ` · 예정 ${due}` : ''}${raw === 'x' ? ' · 완료(안 함)' : raw === 'o' ? ' · 완료(날짜 없음)' : raw && !isDate(raw) ? ` · 기존 '${raw}'` : ''}`}>
                     <span className="flex gap-1">
                       <CommitInput type="date" value={isDate(raw) ? raw : ''}
                         onCommit={(d) => patchLot(lot.id, (cur) => ({ vaccines: { ...cur.vaccines, [v.key]: d } }), `${v.label} 접종일 저장`).catch(() => {})} />
+                      <button type="button" className={`btn btn-sm ${raw === 'o' ? 'btn-dark' : 'btn-line'}`} title="접종 완료 (날짜 없이)"
+                        onClick={() => patchLot(lot.id, (cur) => ({ vaccines: { ...cur.vaccines, [v.key]: raw === 'o' ? '' : 'o' } }), `${v.label} ${raw === 'o' ? '완료 해제' : '완료'}`).catch(() => {})}>o</button>
                       <button type="button" className={`btn btn-sm ${raw === 'x' ? 'btn-dark' : 'btn-line'}`} title="접종하지 않아도 됨 (완료 처리)"
                         onClick={() => patchLot(lot.id, (cur) => ({ vaccines: { ...cur.vaccines, [v.key]: raw === 'x' ? '' : 'x' } }), `${v.label} ${raw === 'x' ? '완료 해제' : '완료(안 함)'}`).catch(() => {})}>x</button>
                     </span>

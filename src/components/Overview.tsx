@@ -131,7 +131,7 @@ function VaxWeek({ rows, now, openLot }: { rows: { l: import('../types').LotRec;
   return (
     <Card
       title={<span>접종 예정 {lateTotal > 0 && <span className="vax-alert">날짜 지남 {lateTotal}건</span>}</span>}
-      right={<span className="text-[13px] text-[var(--muted)]">이번 주 {md(ws)}~{md(addDays(ws, 6))} · 날짜나 x를 넣으면 목록에서 빠집니다</span>}
+      right={<span className="text-[13px] text-[var(--muted)]">이번 주 {md(ws)}~{md(addDays(ws, 6))} · 날짜·o(완료)·x(안 함)를 넣으면 목록에서 빠집니다</span>}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {lists.map(({ v, list }) => (
