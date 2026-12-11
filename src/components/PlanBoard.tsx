@@ -32,7 +32,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
     return (
       <td key={key} className={`pcell ${cls} ${v ? 'has' : ''}`}
         title={ps.map((p) => `출하 ${p.slot}주차 · ${md(p.date)}(${weekday(p.date)}) ${p.count}두 · 약 ${p.loads}차`).join('\n') || undefined}>
-        {v ? <><b>{n0(v)}</b><span>{ps.map((p) => (p.slot === last(plans) ? '막탕' : `${p.slot}주`)).join('·')} · {Math.max(1, Math.round(v / truck))}차</span></> : ''}
+        {v ? <><b>{n0(v)}</b><span>{ps.map((p) => (p.slot === last(plans) ? '막탕' : `${p.slot}주`)).join('·')}</span><span>{Math.max(1, Math.round(v / truck))}차</span></> : ''}
       </td>
     );
   };
@@ -44,7 +44,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
         <p className="text-sm text-[var(--muted)]">
           입력하지 않아도 <b>자동으로 계산</b>됩니다. 첫출하({params.targetWeight}kg) 주부터 {1 + params.curve.length}주 동안 출하합니다.
           1주차는 재고의 {Math.round(params.firstRate * 100)}%({truck / 2}두 미만이면 한 주 미룸), 그다음 주부터 남은 두수를 {params.curve.join(':')}로 나누고,
-          막탕은 {params.lastLoads}차({params.lastLoads * truck}두) 이내로 맞추며 두수는 10두 단위로 반올림합니다. 출하는 월~금만 잡고(주말이면 월요일로), 이번 주부터 마지막 막탕 주까지 주별로 보여줍니다. 폐사·출하 실적을 넣으면 바로 다시 계산됩니다.
+          막탕은 {params.lastLoads}차({params.lastLoads * truck}두) 이내로 맞추며 두수는 10두 단위로 반올림합니다. 출하는 월~금만 잡고(주말이면 월요일로), 이번 주부터 마지막 막탕 주까지 주별로 한 화면에 보여줍니다(농가 칸에 마우스를 올리면 상세). 폐사·출하 실적을 넣으면 바로 다시 계산됩니다.
           칸 아래 작은 글씨는 출하 몇 주차인지와 상차 차수입니다.
         </p>
       </div>
@@ -53,14 +53,11 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
           <table className="tbl plan">
             <thead>
               <tr>
-                <th className="sticky-col">농가 · 동</th>
-                <th>첫출하</th>
-                <th>출하 실적</th>
-                <th>육성율</th>
-                <th>출하예상</th>
+                <th className="lotcol">농가 · 동</th>
+                <th className="expcol">출하<br />예상</th>
                 {weeks.map((w) => (
                   <th key={w} className={w === thisWeek ? 'today' : ''} title={`${md(w)}(일) ~ ${md(addDays(w, 6))}(토) 주, 출하는 월~금`}>
-                    {md(w)}<br /><span className="font-normal">{w === thisWeek ? '이번 주' : '주'}</span>
+                    {md(w)}<br /><span className="font-normal">{w === thisWeek ? '이번주' : '주'}</span>
                   </th>
                 ))}
               </tr>
@@ -68,13 +65,11 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
             <tbody>
               {rows.map(({ l, x }) => (
                 <tr key={l.id}>
-                  <td className="sticky-col">
+                  <td className="lotcol" title={`전입 ${ymd(l.inDate)} · 첫출하 예상 ${md(x.firstShip)} · 출하 실적 ${n0(x.ship)}두 · 육성율 ${pct(x.survival)}`}>
                     <button className="link font-medium" onClick={() => openLot(l.id)}>{lotLabel(l)}</button>
-                    <div className="text-[12px] text-[var(--muted)]">재고 {n0(x.stock)} · {ymd(l.inDate)}</div>
+                    <div className="sub">재고 {n0(x.stock)} · 육성율 {pct(x.survival)}</div>
+                    <div className="sub">첫출하 {md(x.firstShip)}{x.ship ? ` · 실적 ${n0(x.ship)}` : ''}</div>
                   </td>
-                  <td>{md(x.firstShip)}</td>
-                  <td className="num">{x.ship ? n0(x.ship) : ''}</td>
-                  <td className="num">{pct(x.survival)}</td>
                   <td className="num font-semibold">{n0(x.expected)}</td>
                   {weeks.map((w) => cell(w, x.plans, (p) => inWeek(p, w), w === thisWeek ? 'today' : ''))}
                 </tr>
@@ -82,10 +77,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
             </tbody>
             <tfoot>
               <tr>
-                <td className="sticky-col">합계 ({rows.length}개 로트)</td>
-                <td />
-                <td className="num">{n0(rows.reduce((s, r) => s + r.x.ship, 0))}</td>
-                <td />
+                <td className="lotcol">합계 ({rows.length}개 로트)</td>
                 <td className="num">{n0(rows.reduce((s, r) => s + r.x.expected, 0))}</td>
                 {weeks.map((w) => <td key={w} className="num">{n0(colTotal((p) => inWeek(p, w)))}</td>)}
               </tr>

@@ -86,7 +86,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .tag-hot, .tag-live { background: var(--ink); color: var(--bg); }
 
 /* 출하계획 보드 */
-.plan { min-width: 1500px; }
+.plan { table-layout: fixed; width: 100%; min-width: 900px; }
+.plan th, .plan td { padding: 6px 2px; text-align: center; overflow: hidden; text-overflow: clip; }
+.plan th { font-size: 12px; line-height: 1.25; }
+.plan .lotcol { width: 150px; text-align: left; padding-left: 10px; white-space: normal; }
+.plan .lotcol .sub { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.plan .expcol { width: 50px; }
+.plan td, .plan tfoot td { font-size: 13px; }
 .plan .cell { padding: 3px; }
 .plan .cell .inp { min-height: 36px; padding: 4px 6px; text-align: right; font-size: 15px; border-color: transparent; background: var(--soft); width: 64px; }
 .plan .cell .inp:hover { border-color: var(--line); }
@@ -166,7 +172,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .chip-auto { background: var(--green-soft); color: var(--green); }
 .chip-manual { background: light-dark(#fff1d6, #3d2e10); color: light-dark(#9a5b00, #f0b54d); }
 .tbl td.cell.auto .inp { color: var(--green); font-weight: 600; background: light-dark(#effbf4, #0f2b1d); }
-.tbl td.pcell { min-width: 64px; padding: 6px 4px; }
+.tbl td.pcell { padding: 5px 1px; }
 .tbl td.pcell.has { background: var(--green-soft); }
-.tbl td.pcell b { display: block; font-size: 15px; color: var(--green); font-variant-numeric: tabular-nums; }
-.tbl td.pcell span { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.tbl td.pcell b { display: block; font-size: 14px; color: var(--green); font-variant-numeric: tabular-nums; }
+.tbl td.pcell span { display: block; font-size: 10px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
