@@ -47,8 +47,7 @@ function Shell() {
       <header className="topbar">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2">
-            <span className="logo" aria-hidden>돈</span>
-            <span className="text-[15px] font-bold">경기북부 사육현황</span>
+            <span className="text-[15px] font-bold">사육현황</span>
           </div>
           <nav className="scroll order-3 flex w-full gap-1 sm:order-none sm:w-auto" aria-label="화면">
             {VIEWS.map((v) => (
