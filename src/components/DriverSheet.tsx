@@ -5,8 +5,6 @@ import { DAYS } from '../lib/week';
 import type { ShipRow, ShipWeek } from '../types';
 
 const FONT = "'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif";
-const W = 1080;
-const PAD = 56;
 
 type Day = { d: string; i: number; rows: ShipRow[]; sum: number };
 
@@ -30,80 +28,141 @@ function useDays(wk: ShipWeek) {
   );
 }
 
-/** 기사님께 보낼 세로형 이미지(휴대폰 화면 폭 1080px) */
-function draw(days: Day[], label: string): HTMLCanvasElement {
-  const HEAD = 230;
-  const BAR = 100;
-  const ROW = 156;
-  const FOOT = 110;
-  const h = HEAD + days.reduce((s, d) => s + BAR + d.rows.length * ROW, 0) + FOOT;
+const VEN_BG: Record<string, string> = { 농가축산: '#e2efda', 비앤피: '#fce4c4', 에이스푸드림: '#ddebf7' };
+
+/** 엑셀 「주간물류계획표」 모양 이미지: 왼쪽 출하 · 오른쪽 분양, 요일마다 줄 + 합계 줄 */
+function draw(wk: ShipWeek, truck: number): HTMLCanvasElement {
+  const S = 2; // 선명하게 2배로 그림
+  const LW = 462; // 출하 표 폭
+  const GAP = 8;
+  const RX = LW + GAP; // 분양 표 시작
+  const W0 = RX + 460;
+  const TITLE = 40;
+  const SUB = 24;
+  const H1 = 18;
+  const H2 = 18;
+  const LINE = 19;
+  const SUM = 18;
+  const FOOT = 20;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(wk.week, i));
+  const ships = (d: string) => wk.rows.filter((r) => r.date === d && (r.farm || r.plan));
+  const moves = (d: string) => wk.moves.filter((r) => r.date === d && (r.source || r.plan));
+  const lines = days.map((d) => Math.max(4, ships(d).length, moves(d).length));
+  const top = TITLE + SUB + H1 + H2;
+  const H0 = top + lines.reduce((s, n) => s + n * LINE + SUM, 0) + FOOT + 2;
+
   const c = document.createElement('canvas');
-  c.width = W;
-  c.height = h;
+  c.width = W0 * S;
+  c.height = H0 * S;
   const g = c.getContext('2d')!;
-  const total = days.reduce((s, d) => s + d.sum, 0);
-  const loads = days.reduce((s, d) => s + d.rows.length, 0);
-  const text = (t: string, x: number, y: number, size: number, color: string, weight = 700, align: CanvasTextAlign = 'left') => {
+  g.scale(S, S);
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, W0, H0);
+
+  const text = (t: string, x: number, y: number, w: number, h: number, o: { size?: number; weight?: number; color?: string; align?: 'center' | 'right' | 'left' } = {}) => {
+    const { size = 11.5, weight = 700, color = '#111111', align = 'center' } = o;
     g.font = `${weight} ${size}px ${FONT}`;
     g.fillStyle = color;
+    g.textBaseline = 'middle';
     g.textAlign = align;
-    g.textBaseline = 'alphabetic';
-    g.fillText(t, x, y);
-    return g.measureText(t).width;
+    const tx = align === 'center' ? x + w / 2 : align === 'right' ? x + w - 6 : x + 5;
+    g.fillText(t, tx, y + h / 2 + 0.5, w - 4);
+  };
+  const fill = (x: number, y: number, w: number, h: number, color: string) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+  const hline = (x1: number, x2: number, y: number, dash = false, width = 1) => {
+    g.strokeStyle = dash ? '#bdbdbd' : '#111111';
+    g.lineWidth = width;
+    g.setLineDash(dash ? [2, 2] : []);
+    g.beginPath(); g.moveTo(x1, y + 0.5); g.lineTo(x2, y + 0.5); g.stroke();
+  };
+  const vline = (x: number, y1: number, y2: number, dash = false, width = 1) => {
+    g.strokeStyle = dash ? '#bdbdbd' : '#111111';
+    g.lineWidth = width;
+    g.setLineDash(dash ? [2, 2] : []);
+    g.beginPath(); g.moveTo(x + 0.5, y1); g.lineTo(x + 0.5, y2); g.stroke();
+  };
+  const box = (x: number, y: number, w: number, h: number, width = 1.5) => {
+    g.strokeStyle = '#111111'; g.lineWidth = width; g.setLineDash([]);
+    g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   };
 
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, W, h);
+  // 제목
+  box(0, 0, W0, TITLE, 1.5);
+  text('※  주 간 물 류 계 획 표  ※', 0, 0, W0, TITLE, { size: 24, weight: 800 });
+  // 날짜 · 업체 색 안내
+  const sat = addDays(wk.week, 6);
+  text(`${wk.week} ~ ${sat}`, 0, TITLE, 230, SUB, { size: 10.5, weight: 700, color: '#333', align: 'left' });
+  text(`${wk.week} ~ ${sat}`, RX, TITLE, 230, SUB, { size: 10.5, weight: 700, color: '#333', align: 'left' });
+  ['농가축산', '비앤피', '에이스푸드림'].forEach((v, k) => {
+    const lx = LW - 3 * 78 + k * 78;
+    fill(lx + 2, TITLE + 4, 74, SUB - 8, VEN_BG[v]);
+    text(v, lx + 2, TITLE + 4, 74, SUB - 8, { size: 9.5, weight: 700 });
+  });
 
-  // 머리: 무엇 · 언제 · 총 몇 두
-  g.fillStyle = '#111111';
-  g.fillRect(0, 0, W, HEAD);
-  text('경기북부 출하', PAD, 104, 68, '#ffffff');
-  const first = days[0];
-  const last = days[days.length - 1];
-  text(`${label} · ${md(first.d)}(${DAYS[first.i]}) ~ ${md(last.d)}(${DAYS[last.i]})`, PAD, 172, 38, '#d6d6d6', 500);
-  text(`${total.toLocaleString()}두`, W - PAD, 108, 76, '#ffd400', 700, 'right');
-  text(`총 ${loads}차 · 출하처 인천`, W - PAD, 172, 36, '#d6d6d6', 500, 'right');
+  type Col = { w: number; h: string };
+  const shipCols: Col[] = [{ w: 48, h: '일자' }, { w: 72, h: '농 가' }, { w: 66, h: '두수' }, { w: 70, h: '출하처' }, { w: 80, h: '기타(업체)' }, { w: 126, h: '참고' }];
+  const moveCols: Col[] = [{ w: 50, h: '일자' }, { w: 72, h: '자돈농장' }, { w: 52, h: '두수' }, { w: 72, h: '비육농장' }, { w: 80, h: '기타' }, { w: 134, h: '참고' }];
 
-  let y = HEAD;
-  for (const day of days) {
-    // 요일 띠
-    g.fillStyle = day.i === 0 || day.i === 6 ? '#ffe3e1' : '#ffd400';
-    g.fillRect(0, y, W, BAR);
-    const wx = text(DAYS[day.i], PAD, y + 70, 56, '#111111');
-    text(md(day.d), PAD + wx + 22, y + 68, 44, '#111111', 500);
-    text(`${day.sum.toLocaleString()}두 · ${day.rows.length}차`, W - PAD, y + 66, 40, '#111111', 700, 'right');
-    y += BAR;
+  const table = (x0: number, cols: Col[], title: string, cells: (d: string) => { v: string[]; bg?: string; red?: boolean[] }[]) => {
+    const xs = cols.reduce<number[]>((a, c) => [...a, a[a.length - 1] + c.w], [x0]);
+    const tw = xs[xs.length - 1] - x0;
+    const y0 = TITLE + SUB;
+    // 머리
+    text('일자', xs[0], y0, cols[0].w, H1 + H2, { size: 11.5 });
+    text(title, xs[1], y0, tw - cols[0].w, H1, { size: 12.5, weight: 800 });
+    hline(xs[1], x0 + tw, y0 + H1, true);
+    cols.slice(1).forEach((c, k) => text(c.h, xs[k + 1], y0 + H1, c.w, H2, { size: 11 }));
+    for (let k = 2; k < cols.length; k++) vline(xs[k], y0 + H1, y0 + H1 + H2);
+    hline(x0, x0 + tw, top, false, 1.5);
 
-    for (const r of day.rows) {
-      // 농가 (크게) + 업체·참고 (작게)
-      text(r.farm || '농가 미정', PAD, y + 76, 66, '#111111');
-      const sub = extra(r);
-      if (sub) text(sub, PAD, y + 128, 36, '#5b5b5b', 500);
-      // 두수 (가장 크게)
-      g.font = `700 92px ${FONT}`;
-      const nTxt = r.plan != null ? String(r.plan) : '-';
-      const unitW = text('두', W - PAD, y + 98, 42, '#111111', 700, 'right');
-      const nW = text(nTxt, W - PAD - unitW - 8, y + 100, 92, '#111111', 700, 'right');
-      if (isLast(r)) {
-        const bw = 128;
-        const bh = 62;
-        const bx = W - PAD - unitW - 8 - nW - 24 - bw;
-        const by = y + 44;
-        g.fillStyle = '#d62d20';
-        g.beginPath();
-        g.roundRect(bx, by, bw, bh, 14);
-        g.fill();
-        text('막탕', bx + bw / 2, by + 45, 40, '#ffffff', 700, 'center');
+    let y = top;
+    days.forEach((d, di) => {
+      const n = lines[di];
+      const rs = cells(d);
+      for (let j = 0; j < n; j++) {
+        const r = rs[j];
+        const ly = y + j * LINE;
+        if (r?.bg) fill(xs[1], ly, tw - cols[0].w, LINE, r.bg);
+        if (r) r.v.forEach((t, k) => t && text(t, xs[k + 1], ly, cols[k + 1].w, LINE, { size: 11.5, color: r.red?.[k] ? '#e00000' : '#111111' }));
+        if (j > 0) hline(xs[1], x0 + tw, ly, true);
       }
-      y += ROW;
-      g.fillStyle = '#dcdcdc';
-      g.fillRect(PAD, y - 2, W - PAD * 2, 2);
-    }
-  }
+      // 일자 칸
+      const dn = DAYS[new Date(`${d}T00:00:00`).getDay()];
+      const weekend = di === 0 || di === 6;
+      text(dn, xs[0], y + (n * LINE) / 2 - 15, cols[0].w, 15, { size: 12, color: weekend ? '#d62d20' : '#111111' });
+      text(`${Number(d.slice(8, 10))}일`, xs[0], y + (n * LINE) / 2, cols[0].w, 15, { size: 11.5 });
+      for (let k = 2; k < cols.length; k++) vline(xs[k], y, y + n * LINE, true);
+      y += n * LINE;
+      // 합계 줄
+      const total = rs.reduce((s, r) => s + (Number(r.v[1]) || 0), 0);
+      fill(x0, y, tw, SUM, '#d9d9d9');
+      fill(xs[2], y, cols[2].w, SUM, '#ffffff');
+      text('합계', xs[0], y, cols[0].w, SUM, { size: 11 });
+      text(total ? total.toLocaleString() : '-', xs[2], y, cols[2].w, SUM, { size: 11.5, align: total ? 'right' : 'center' });
+      hline(x0, x0 + tw, y, false, 1);
+      y += SUM;
+      hline(x0, x0 + tw, y, false, 1.5);
+    });
+    // 출하계
+    const all = days.reduce((s, d) => s + cells(d).reduce((a, r) => a + (Number(r.v[1]) || 0), 0), 0);
+    fill(x0, y, tw, FOOT, '#d9d9d9');
+    fill(xs[2], y, cols[2].w, FOOT, '#ffffff');
+    text('출하계', xs[1], y, cols[1].w, FOOT, { size: 11.5 });
+    text(all ? all.toLocaleString() : '-', xs[2], y, cols[2].w, FOOT, { size: 12, align: 'right' });
+    vline(xs[1], top, y, false, 1);
+    box(x0, y0, tw, y + FOOT - y0 + 1, 1.5);
+  };
 
-  const now = new Date();
-  text(`${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} 기준 · 변경되면 다시 보내드립니다`, W / 2, y + 68, 32, '#7a7a7a', 500, 'center');
+  table(0, shipCols, '출          하', (d) =>
+    ships(d).map((r) => ({
+      v: [r.farm, r.plan != null ? String(r.plan) : '', r.dest, r.vendor, r.note],
+      bg: VEN_BG[r.vendor],
+      red: [false, r.plan != null && r.plan !== truck, false, false, r.note.includes('막탕')],
+    })),
+  );
+  table(RX, moveCols, '분          양', (d) =>
+    moves(d).map((r) => ({ v: [r.source, r.plan != null ? String(r.plan) : '', r.farm, r.barn, r.note] })),
+  );
   return c;
 }
 
@@ -138,7 +197,7 @@ async function copyText(t: string) {
 
 /** 기사님용: 운전 중에도 한눈에 보이는 큰 글씨 출하표 (이미지 · 글) */
 export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: string; onClose: () => void }) {
-  const { notify } = useStore();
+  const { notify, params } = useStore();
   const days = useDays(wk);
   const [url, setUrl] = useState('');
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -149,12 +208,12 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
       // 글꼴이 늦게 오면 기본 글꼴로 그려지므로 잠깐 기다림
       try { await Promise.race([document.fonts.load(`700 60px ${FONT}`, '경기북부두'), new Promise((r) => setTimeout(r, 1500))]); } catch { /* 기본 글꼴 */ }
       if (!live || !days.length) return;
-      const c = draw(days, label);
+      const c = draw(wk, params.truckSize || 60);
       setCanvas(c);
       setUrl(c.toDataURL('image/png'));
     })();
     return () => { live = false; };
-  }, [days, label]);
+  }, [days, wk, params.truckSize]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -184,7 +243,7 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
           <button className="btn btn-line btn-sm" onClick={copy}>글로 복사</button>
           <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="닫기">닫기</button>
         </div>
-        <p className="px-4 pb-2 text-[12px] text-[var(--muted)]">휴대폰에서는 아래 그림을 길게 눌러 저장하거나 공유하세요. 참고 칸에 &lsquo;막탕&rsquo;이 있으면 빨간 표시로 나옵니다.</p>
+        <p className="px-4 pb-2 text-[12px] text-[var(--muted)]">휴대폰에서는 아래 그림을 길게 눌러 저장하거나 공유하세요. 60두가 아닌 두수와 &lsquo;막탕&rsquo;은 빨간 글씨로 나옵니다.</p>
         <div className="sheet-img">
           {days.length ? (url ? <img src={url} alt={asText(days, label)} /> : <p className="p-10 text-center">만드는 중…</p>) : <p className="p-10 text-center">이 주에 출하가 없습니다.</p>}
         </div>
