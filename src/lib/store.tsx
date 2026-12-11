@@ -1,0 +1,202 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { Lot, LotRec, Params } from '../types';
+import { DEFAULT_PARAMS } from '../types';
+
+/**
+ * 데이터 저장소.
+ * - 아티팩트(claude.ai)로 열면: 공유 DB(claude.use('db'))에 저장 → 접속한 모든 사람이 실시간으로 같은 데이터를 봅니다.
+ * - 로컬 개발(npm run dev)에서는: 브라우저 localStorage 에 저장 (탭 간 동기화).
+ */
+
+export type ConnState = 'connecting' | 'live' | 'slow' | 'local' | 'readonly' | 'offline';
+
+interface Backend {
+  start(onLots: (lots: LotRec[], confirmed: boolean) => void, onParams: (p: Params) => void, onError: (code: string) => void): () => void;
+  update(id: string, patch: Partial<Lot>): Promise<void>;
+  create(id: string, lot: Lot): Promise<void>;
+  remove(id: string): Promise<void>;
+  setParams(p: Params): Promise<void>;
+}
+
+/* ---------- 공유 DB (claude.ai 아티팩트) ---------- */
+interface DbSnap { id: string; data(): Record<string, unknown> | undefined; exists: boolean; metadata: { fromCache: boolean } }
+interface DbRef {
+  get(): Promise<DbSnap>;
+  set(d: Record<string, unknown>): Promise<void>;
+  update(d: Record<string, unknown>): Promise<void>;
+  delete(): Promise<void>;
+  onSnapshot(n: (s: DbSnap) => void, e: (err: { code: string }) => void): () => void;
+}
+interface DbCol { onSnapshot(n: (s: { docs: DbSnap[]; metadata: { fromCache: boolean } }) => void, e: (err: { code: string }) => void): () => void }
+interface Db { doc(p: string): DbRef; collection(p: string): DbCol }
+
+function dbBackend(db: Db): Backend {
+  return {
+    start(onLots, onParams, onError) {
+      const u1 = db.collection('lots').onSnapshot(
+        (s) => onLots(s.docs.map((d) => ({ ...(d.data() as unknown as Lot), id: d.id })), !s.metadata.fromCache),
+        (e) => onError(e.code),
+      );
+      const u2 = db.doc('config/params').onSnapshot(
+        (s) => onParams({ ...DEFAULT_PARAMS, ...((s.exists ? s.data() : {}) as Partial<Params>) }),
+        (e) => onError(e.code),
+      );
+      return () => { u1(); u2(); };
+    },
+    update: (id, patch) => db.doc(`lots/${id}`).update(patch as Record<string, unknown>),
+    create: (id, lot) => db.doc(`lots/${id}`).set(lot as unknown as Record<string, unknown>),
+    remove: (id) => db.doc(`lots/${id}`).delete(),
+    setParams: (p) => db.doc('config/params').set(p as unknown as Record<string, unknown>),
+  };
+}
+
+/* ---------- 로컬 (개발용) ---------- */
+const LK = 'gb-dashboard.lots.v1';
+const PK = 'gb-dashboard.params.v1';
+
+function localBackend(): Backend {
+  const read = (): Record<string, Lot> => { try { return JSON.parse(localStorage.getItem(LK) || '{}'); } catch { return {}; } };
+  const listeners = new Set<() => void>();
+  const write = (all: Record<string, Lot>) => { localStorage.setItem(LK, JSON.stringify(all)); listeners.forEach((f) => f()); };
+  return {
+    start(onLots, onParams) {
+      const emit = () => {
+        onLots(Object.entries(read()).map(([id, l]) => ({ ...l, id })), true);
+        try { onParams({ ...DEFAULT_PARAMS, ...JSON.parse(localStorage.getItem(PK) || '{}') }); } catch { onParams(DEFAULT_PARAMS); }
+      };
+      listeners.add(emit);
+      window.addEventListener('storage', emit);
+      // 개발 서버에서만: 비어 있으면 엑셀 변환 데이터(.seed/all.json)를 불러옴
+      if (import.meta.env.DEV && !Object.keys(read()).length) {
+        fetch('/.seed/all.json').then((r) => (r.ok ? r.json() : [])).then((rows: LotRec[]) => {
+          if (!rows.length) return;
+          write(Object.fromEntries(rows.map(({ id, ...l }) => [id, l])));
+        }).catch(() => {});
+      }
+      emit();
+      return () => { listeners.delete(emit); window.removeEventListener('storage', emit); };
+    },
+    async update(id, patch) { const all = read(); if (all[id]) { all[id] = { ...all[id], ...patch }; write(all); } },
+    async create(id, lot) { const all = read(); all[id] = lot; write(all); },
+    async remove(id) { const all = read(); delete all[id]; write(all); },
+    async setParams(p) { localStorage.setItem(PK, JSON.stringify(p)); listeners.forEach((f) => f()); },
+  };
+}
+
+async function pickBackend(): Promise<{ backend: Backend | null; local: boolean }> {
+  type W = { claude?: { use(n: string): Promise<unknown> } };
+  // 배포본은 공유 DB만 사용(최대 60초 대기). 개발 서버에서는 3초 안에 없으면 localStorage 사용.
+  const tries = import.meta.env.DEV ? 30 : 600;
+  for (let i = 0; i < tries && !(window as unknown as W).claude?.use; i++) await new Promise((r) => setTimeout(r, 100));
+  const c = (window as unknown as W).claude;
+  if (!c?.use) return { backend: import.meta.env.DEV ? localBackend() : null, local: true };
+  const db = (await c.use('db')) as Db | null;
+  return { backend: db ? dbBackend(db) : null, local: false };
+}
+
+/* ---------- React ---------- */
+interface Toast { id: number; text: string; tone: 'ok' | 'err' }
+
+interface Store {
+  lots: LotRec[];
+  params: Params;
+  conn: ConnState;
+  loaded: boolean;
+  user: string;
+  setUser(u: string): void;
+  patchLot(id: string, fn: (l: LotRec) => Partial<Lot>, msg?: string): Promise<void>;
+  createLot(id: string, lot: Lot): Promise<void>;
+  removeLot(id: string): Promise<void>;
+  saveParams(p: Params): Promise<void>;
+  toasts: Toast[];
+  notify(text: string, tone?: 'ok' | 'err'): void;
+}
+
+const Ctx = createContext<Store | null>(null);
+
+export function useStore() {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('StoreProvider missing');
+  return s;
+}
+
+const UK = 'gb-dashboard.user';
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [lots, setLots] = useState<LotRec[]>([]);
+  const [params, setParams] = useState<Params>(DEFAULT_PARAMS);
+  const [conn, setConn] = useState<ConnState>('connecting');
+  const [loaded, setLoaded] = useState(false);
+  const [user, setUserState] = useState(() => { try { return localStorage.getItem(UK) || ''; } catch { return ''; } });
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const backend = useRef<Backend | null>(null);
+  const lotsRef = useRef<LotRec[]>([]);
+  const chains = useRef(new Map<string, Promise<unknown>>());
+
+  const notify = useCallback((text: string, tone: 'ok' | 'err' = 'ok') => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t.slice(-3), { id, text, tone }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'err' ? 6000 : 2500);
+  }, []);
+
+  useEffect(() => {
+    let stop = () => {};
+    let alive = true;
+    const slow = setTimeout(() => setConn((c) => (c === 'connecting' ? 'slow' : c)), 10000);
+    pickBackend().then(({ backend: b, local }) => {
+      if (!alive) return;
+      if (!b) { clearTimeout(slow); setConn('offline'); setLoaded(true); return; }
+      backend.current = b;
+      stop = b.start(
+        (ls, confirmed) => {
+          ls.sort((a, b2) => (a.order ?? 0) - (b2.order ?? 0) || a.inDate.localeCompare(b2.inDate));
+          lotsRef.current = ls;
+          setLots(ls);
+          if (confirmed) { clearTimeout(slow); setLoaded(true); setConn((c) => (c === 'readonly' ? c : local ? 'local' : 'live')); }
+        },
+        setParams,
+        (code) => { clearTimeout(slow); setLoaded(true); setConn(code === 'revoked' || code === 'not_granted' ? 'offline' : 'slow'); },
+      );
+    });
+    return () => { alive = false; clearTimeout(slow); stop(); };
+  }, []);
+
+  const run = useCallback(async (key: string, fn: () => Promise<void>, msg?: string) => {
+    if (!backend.current) { notify('저장소에 연결되지 않아 저장할 수 없습니다.', 'err'); return; }
+    const prev = chains.current.get(key) ?? Promise.resolve();
+    const p = prev.then(fn, fn);
+    chains.current.set(key, p.catch(() => {}));
+    try {
+      await p;
+      if (msg) notify(msg);
+    } catch (e) {
+      const code = (e as { code?: string })?.code;
+      if (code === 'invalid_argument') setConn('readonly');
+      notify(
+        code === 'invalid_argument' ? '이 페이지에 입력 권한이 없습니다. 소유자에게 편집(Contributor 이상) 권한을 요청하세요.'
+          : code === 'quota_exceeded' ? '저장 공간이 가득 찼습니다.'
+          : '저장에 실패했습니다. 잠시 후 다시 시도하세요.',
+        'err',
+      );
+      throw e;
+    }
+  }, [notify]);
+
+  const stamp = useCallback(() => ({ updatedAt: new Date().toISOString(), updatedBy: user || '미입력' }), [user]);
+
+  const store = useMemo<Store>(() => ({
+    lots, params, conn, loaded, user, toasts, notify,
+    setUser(u) { setUserState(u); try { localStorage.setItem(UK, u); } catch { /* 무시 */ } },
+    patchLot: (id, fn, msg) => run(id, async () => {
+      const cur = lotsRef.current.find((l) => l.id === id);
+      if (!cur) throw new Error('lot not found');
+      await backend.current!.update(id, { ...fn(cur), ...stamp() });
+    }, msg),
+    createLot: (id, lot) => run(id, () => backend.current!.create(id, { ...lot, ...stamp() }), '새 전입을 등록했습니다.'),
+    removeLot: (id) => run(id, () => backend.current!.remove(id), '삭제했습니다.'),
+    saveParams: (p) => run('params', () => backend.current!.setParams(p), '기준값을 저장했습니다.'),
+  }), [lots, params, conn, loaded, user, toasts, notify, run, stamp]);
+
+  return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
+}
