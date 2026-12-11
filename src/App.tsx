@@ -13,7 +13,7 @@ const VIEWS = [
   { id: 'lots', label: '사육현황' },
   { id: 'plan', label: '출하 예정' },
   { id: 'entry', label: '입력' },
-  { id: 'confirm', label: '차주 출하계획' }, // 출하계획 모듈
+  { id: 'confirm', label: '주간 물류계획' }, // 출하계획 모듈
 ] as const;
 /** 왼쪽 큰 탭(업무). 사육현황 업무 안에 개요·사육현황·출하 예정·입력 */
 const MODULES = [

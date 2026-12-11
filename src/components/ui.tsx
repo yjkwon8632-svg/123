@@ -41,7 +41,7 @@ export function Field({ label, children, wide }: { label: string; children: Reac
 }
 
 /** 두 번 눌러야 실행되는 버튼 (브라우저 confirm 대신) */
-export function ConfirmButton({ onConfirm, children, className = '' }: { onConfirm: () => void; children: ReactNode; className?: string }) {
+export function ConfirmButton({ onConfirm, children, className = '', armedLabel = '한 번 더 눌러 확인' }: { onConfirm: () => void; children: ReactNode; className?: string; armedLabel?: string }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 3000); return () => clearTimeout(t); }, [armed]);
   return (
@@ -50,7 +50,7 @@ export function ConfirmButton({ onConfirm, children, className = '' }: { onConfi
       className={`btn ${armed ? 'btn-danger' : 'btn-ghost'} ${className}`}
       onClick={() => (armed ? (setArmed(false), onConfirm()) : setArmed(true))}
     >
-      {armed ? '한 번 더 눌러 확인' : children}
+      {armed ? armedLabel : children}
     </button>
   );
 }

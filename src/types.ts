@@ -90,3 +90,50 @@ export const DEFAULT_PARAMS: Params = {
   curve: [2, 3, 4, 4, 2],
   lastLoads: 2,
 };
+
+/* ---------- 출하계획 업무: 주간 물류계획 (경기북부) ---------- */
+/** 인천 출하 한 줄 (엑셀 ‘주간물류계획표’ 비앤피·농가축산·에이스푸드림 표) */
+export interface ShipRow {
+  id: string;
+  date: string; // 출하일
+  farm: string; // 농가
+  plan: number | null; // 계획 두수
+  conf: number | null; // 확정 두수
+  dest: string; // 출하처 (인천)
+  vendor: string; // 기타(업체): 농가축산 / 비앤피 / 에이스푸드림
+  note: string; // 참고 (막탕 등)
+}
+
+/** 분양 한 줄: 자돈농장 → 비육농장 */
+export interface MoveRow {
+  id: string;
+  date: string;
+  source: string; // 자돈농장
+  plan: number | null;
+  conf: number | null;
+  farm: string; // 비육농장
+  barn: string; // 기타 (동)
+  note: string;
+}
+
+/** 한 주(일~토) 문서. id = 그 주 일요일 YYYY-MM-DD */
+export interface ShipWeek {
+  week: string;
+  rows: ShipRow[];
+  moves: MoveRow[];
+  raw: number | null; // 원료돈
+  request: number | null; // 요청
+  confirmed: number | null; // 확정 (경기북부(외))
+  done: boolean; // 주간 확정 완료
+  doneBy: string;
+  doneAt: string;
+  memo: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export const SHIP_VENDORS = ['농가축산', '비앤피', '에이스푸드림'] as const;
+
+export const emptyWeek = (week: string): ShipWeek => ({
+  week, rows: [], moves: [], raw: null, request: null, confirmed: null, done: false, doneBy: '', doneAt: '', memo: '', updatedAt: '', updatedBy: '',
+});

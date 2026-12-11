@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Lot, LotRec, Params } from '../types';
-import { DEFAULT_PARAMS } from '../types';
+import type { Lot, LotRec, Params, ShipWeek } from '../types';
+import { DEFAULT_PARAMS, emptyWeek } from '../types';
 
 /**
  * 데이터 저장소.
@@ -12,7 +12,8 @@ import { DEFAULT_PARAMS } from '../types';
 export type ConnState = 'connecting' | 'live' | 'slow' | 'local' | 'readonly' | 'offline';
 
 interface Backend {
-  start(onLots: (lots: LotRec[], confirmed: boolean) => void, onParams: (p: Params) => void, onError: (code: string) => void): () => void;
+  start(onLots: (lots: LotRec[], confirmed: boolean) => void, onParams: (p: Params) => void, onError: (code: string) => void, onWeeks: (w: ShipWeek[]) => void): () => void;
+  saveWeek(id: string, w: Partial<ShipWeek>, create: boolean): Promise<void>;
   update(id: string, patch: Partial<Lot>): Promise<void>;
   create(id: string, lot: Lot): Promise<void>;
   remove(id: string): Promise<void>;
@@ -33,7 +34,11 @@ interface Db { doc(p: string): DbRef; collection(p: string): DbCol }
 
 function dbBackend(db: Db): Backend {
   return {
-    start(onLots, onParams, onError) {
+    start(onLots, onParams, onError, onWeeks) {
+      const u3 = db.collection('shipweeks').onSnapshot(
+        (s) => onWeeks(s.docs.map((d) => ({ ...emptyWeek(d.id), ...(d.data() as Partial<ShipWeek>), week: d.id }))),
+        (e) => onError(e.code),
+      );
       const u1 = db.collection('lots').onSnapshot(
         (s) => onLots(s.docs.map((d) => ({ ...(d.data() as unknown as Lot), id: d.id })), !s.metadata.fromCache),
         (e) => onError(e.code),
@@ -42,8 +47,9 @@ function dbBackend(db: Db): Backend {
         (s) => onParams({ ...DEFAULT_PARAMS, ...((s.exists ? s.data() : {}) as Partial<Params>) }),
         (e) => onError(e.code),
       );
-      return () => { u1(); u2(); };
+      return () => { u1(); u2(); u3(); };
     },
+    saveWeek: (id, w, create) => (create ? db.doc(`shipweeks/${id}`).set(w as Record<string, unknown>) : db.doc(`shipweeks/${id}`).update(w as Record<string, unknown>)),
     update: (id, patch) => db.doc(`lots/${id}`).update(patch as Record<string, unknown>),
     create: (id, lot) => db.doc(`lots/${id}`).set(lot as unknown as Record<string, unknown>),
     remove: (id) => db.doc(`lots/${id}`).delete(),
@@ -54,15 +60,17 @@ function dbBackend(db: Db): Backend {
 /* ---------- 로컬 (개발용) ---------- */
 const LK = 'gb-dashboard.lots.v1';
 const PK = 'gb-dashboard.params.v1';
+const WK = 'gb-dashboard.weeks.v1';
 
 function localBackend(): Backend {
   const read = (): Record<string, Lot> => { try { return JSON.parse(localStorage.getItem(LK) || '{}'); } catch { return {}; } };
   const listeners = new Set<() => void>();
   const write = (all: Record<string, Lot>) => { localStorage.setItem(LK, JSON.stringify(all)); listeners.forEach((f) => f()); };
   return {
-    start(onLots, onParams) {
+    start(onLots, onParams, _onError, onWeeks) {
       const emit = () => {
         onLots(Object.entries(read()).map(([id, l]) => ({ ...l, id })), true);
+        try { onWeeks(Object.values(JSON.parse(localStorage.getItem(WK) || '{}'))); } catch { onWeeks([]); }
         try { onParams({ ...DEFAULT_PARAMS, ...JSON.parse(localStorage.getItem(PK) || '{}') }); } catch { onParams(DEFAULT_PARAMS); }
       };
       listeners.add(emit);
@@ -81,6 +89,12 @@ function localBackend(): Backend {
     async create(id, lot) { const all = read(); all[id] = lot; write(all); },
     async remove(id) { const all = read(); delete all[id]; write(all); },
     async setParams(p) { localStorage.setItem(PK, JSON.stringify(p)); listeners.forEach((f) => f()); },
+    async saveWeek(id, w, create) {
+      const all = JSON.parse(localStorage.getItem(WK) || '{}');
+      all[id] = { ...(create ? emptyWeek(id) : all[id]), ...w, week: id };
+      localStorage.setItem(WK, JSON.stringify(all));
+      listeners.forEach((f) => f());
+    },
   };
 }
 
@@ -109,6 +123,8 @@ interface Store {
   createLot(id: string, lot: Lot): Promise<void>;
   removeLot(id: string): Promise<void>;
   saveParams(p: Params): Promise<void>;
+  weeks: Record<string, ShipWeek>;
+  patchWeek(id: string, fn: (w: ShipWeek) => Partial<ShipWeek>, msg?: string): Promise<void>;
   toasts: Toast[];
   notify(text: string, tone?: 'ok' | 'err'): void;
 }
@@ -126,6 +142,8 @@ const UK = 'gb-dashboard.user';
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [lots, setLots] = useState<LotRec[]>([]);
   const [params, setParams] = useState<Params>(DEFAULT_PARAMS);
+  const [weeks, setWeeks] = useState<Record<string, ShipWeek>>({});
+  const weeksRef = useRef<Record<string, ShipWeek>>({});
   const [conn, setConn] = useState<ConnState>('connecting');
   const [loaded, setLoaded] = useState(false);
   const [user, setUserState] = useState(() => { try { return localStorage.getItem(UK) || ''; } catch { return ''; } });
@@ -157,6 +175,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         },
         setParams,
         (code) => { clearTimeout(slow); setLoaded(true); setConn(code === 'revoked' || code === 'not_granted' ? 'offline' : 'slow'); },
+        (ws) => { const m = Object.fromEntries(ws.map((w) => [w.week, w])); weeksRef.current = m; setWeeks(m); },
       );
     });
     return () => { alive = false; clearTimeout(slow); stop(); };
@@ -196,7 +215,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     createLot: (id, lot) => run(id, () => backend.current!.create(id, { ...lot, ...stamp() }), '새 전입을 등록했습니다.'),
     removeLot: (id) => run(id, () => backend.current!.remove(id), '삭제했습니다.'),
     saveParams: (p) => run('params', () => backend.current!.setParams(p), '기준값을 저장했습니다.'),
-  }), [lots, params, conn, loaded, user, toasts, notify, run, stamp]);
+    weeks,
+    patchWeek: (id, fn, msg) => run(`week:${id}`, async () => {
+      const cur = weeksRef.current[id];
+      const patch = { ...fn(cur ?? emptyWeek(id)), ...stamp() };
+      // 새 주는 통째로 만들고, 있던 주는 바뀐 칸만 저장
+      await backend.current!.saveWeek(id, cur ? patch : { ...emptyWeek(id), ...patch }, !cur);
+      weeksRef.current = { ...weeksRef.current, [id]: { ...(cur ?? emptyWeek(id)), ...patch } };
+    }, msg),
+  }), [lots, params, conn, loaded, user, toasts, notify, run, stamp, weeks]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }
