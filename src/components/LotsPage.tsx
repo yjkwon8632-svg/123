@@ -284,14 +284,15 @@ function VaxCell({ l, k, active, now }: { l: LotRec; k: keyof Vaccines; active: 
   const late = active && !raw && !!due && due < now;
   return (
     <td className={`cell vax ${raw ? 'done' : late ? 'late' : ''}`} onClick={(e) => e.stopPropagation()}
-      title={`${v.label}${v.rule ? ` · ${v.rule} (예정 ${dueLabel(k, l.inDate)})` : ''}${raw ? ` · 접종 ${raw}` : ''}\n예: 12/14`}>
+      title={`${v.label}${v.rule ? ` · ${v.rule} (예정 ${dueLabel(k, l.inDate)})` : ''}${raw ? ` · 접종 ${raw}` : ''}\n날짜(예: 12/14) 또는 x(안 해도 됨) 입력`}>
       <CommitInput
-        value={isDate(raw) ? md(raw) : raw}
+        value={isDate(raw) ? md(raw) : raw === 'x' ? 'X' : raw}
         placeholder={active ? dueLabel(k, l.inDate).split('~')[0] : ''}
         onCommit={(s) => {
-          const d = parseDay(s, l.inDate);
+          const d = /^\s*[xX×]\s*$/.test(s) ? 'x' : parseDay(s, l.inDate);
           if (d === null) return;
-          patchLot(l.id, (cur) => ({ vaccines: { ...cur.vaccines, [k]: d } }), `${lotLabel(l)} ${v.label} ${d ? md(d) : '삭제'}`).catch(() => {});
+          patchLot(l.id, (cur) => ({ vaccines: { ...cur.vaccines, [k]: d } }),
+            `${lotLabel(l)} ${v.label} ${d === 'x' ? '완료(날짜 없음)' : d ? md(d) : '삭제'}`).catch(() => {});
         }}
         aria-label={`${lotLabel(l)} ${v.label} 접종일`}
       />

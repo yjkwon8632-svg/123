@@ -133,13 +133,13 @@ function VaxWeek({ rows, now, openLot }: { rows: { l: import('../types').LotRec;
         {keys.map((k) => {
           const v = VAX.find((x) => x.key === k)!;
           const all = weekVax(lots, k, now);
-          const list = all.filter((r) => r.dueWeek);
+          const list = all.filter((r) => r.dueWeek && !r.done); // 완료(날짜 또는 x)는 숨김
           const late = all.filter((r) => r.late);
           const farms = [...new Set(list.map((r) => r.l.farm))];
           return (
             <div key={k}>
               <h3 className="mb-2 flex items-baseline gap-2 text-[15px] font-bold">
-                {v.label} <span className="text-[13px] font-normal text-[var(--muted)]">{v.rule} · {farms.length}개 농장</span>
+                {v.label} <span className="text-[13px] font-normal text-[var(--muted)]">{v.rule} · 남은 {farms.length}개 농장</span>
               </h3>
               {farms.length ? (
                 <ul className="divide-y divide-[var(--line)] rounded-lg border border-[var(--line)]">
@@ -156,7 +156,7 @@ function VaxWeek({ rows, now, openLot }: { rows: { l: import('../types').LotRec;
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-[var(--muted)]">이번 주 예정 농장이 없습니다.</p>
+                <p className="text-sm text-[var(--muted)]">이번 주 남은 예정 농장이 없습니다.</p>
               )}
               {late.length > 0 && (
                 <p className="mt-2 text-[13px] text-[var(--muted)]" title={late.map((r) => `${r.l.farm} ${r.l.barn} ${md(r.due)}`).join('\n')}>
