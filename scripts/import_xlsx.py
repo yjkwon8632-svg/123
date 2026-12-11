@@ -73,7 +73,9 @@ def main(path, out):
         for w in range(1, 21):
             v = c(r, openpyxl.utils.get_column_letter(ci('U') + w - 1))
             if num(v):
-                d = start + dt.timedelta(days=w * 7 - 1)
+                # 주차는 일~토 기준, 전입일이 속한 주가 1주차 → 그 주 토요일(오늘 이후면 오늘)로 기록
+                sun = start - dt.timedelta(days=(start.weekday() + 1) % 7)
+                d = max(min(sun + dt.timedelta(days=(w - 1) * 7 + 6), dt.date.today()), start)
                 losses.append({'id': f'l{w}', 'date': d.isoformat(), 'week': w, 'count': num(v), 'kind': '폐사', 'memo': ''})
         for i, col in enumerate(['AO', 'AP'], 1):
             if num(c(r, col)):

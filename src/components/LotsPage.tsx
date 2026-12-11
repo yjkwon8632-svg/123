@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { derive, insLoss, insLossPatch, lotLabel, n0, n1, pct, weekLossMap, weekLossPatch } from '../lib/calc';
 import type { Derived } from '../lib/calc';
-import { today, ymd } from '../lib/date';
+import { md, today, weekSat, weekSun, ymd } from '../lib/date';
 import type { LotRec } from '../types';
 import { Chip, CommitInput } from './ui';
 
@@ -37,7 +37,7 @@ export function LotsPage({ openLot }: { openLot: (id: string) => void }) {
           <h1 className="text-[clamp(26px,4vw,36px)] leading-tight font-bold">사육 현황</h1>
           <p className="text-sm text-[var(--muted)]">
             {mode === 'loss'
-              ? '주차 칸에 폐사 두수를 넣고 Enter 또는 다른 칸을 누르면 바로 저장됩니다. 테두리 칸이 이번 주입니다.'
+              ? '주차 칸에 폐사 두수를 넣고 Enter 또는 다른 칸을 누르면 바로 저장됩니다. 주차는 일~토 기준이며 전입일이 속한 주가 1주차, 테두리 칸이 이번 주입니다. 칸에 마우스를 올리면 그 주 날짜가 보입니다.'
               : '행을 누르면 손실·출하·계획을 바로 입력할 수 있습니다.'}
           </p>
         </div>
@@ -143,7 +143,7 @@ function LossGrid({ rows, openLot, now }: { rows: Row[]; openLot: (id: string) =
                   {weeks.map((w) => {
                     const future = live && w > x.week;
                     return (
-                      <td key={w} className={`cell wcol ${live && w === x.week ? 'now' : ''}`}>
+                      <td key={w} className={`cell wcol ${live && w === x.week ? 'now' : ''}`} title={`${w}주차 ${md(weekSun(l.inDate, w))}(일)~${md(weekSat(l.inDate, w))}(토)`}>
                         <CommitInput
                           type="number"
                           value={m.get(w) || ''}

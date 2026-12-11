@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from '../lib/store';
 import { derive, insLoss, insLossPatch, lotLabel, n0, n1, newId, pct, weekLossMap, weekLossPatch } from '../lib/calc';
-import { addDays, diffDays, isDate, md, today, weekday, ymd } from '../lib/date';
+import { addDays, diffDays, isDate, md, today, weekSat, weekSun, weekday, ymd } from '../lib/date';
 import { SHIP_TYPES } from '../types';
 import type { Lot, LotRec, ShipType } from '../types';
 import { CommitInput, ConfirmButton, Field } from './ui';
@@ -123,7 +123,7 @@ function LossSection({ lot, week, net, loss }: { lot: LotRec; week: number; net:
       <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
         {Array.from({ length: maxW }, (_, i) => i + 1).map((w) => (
           <label key={w} className={`wk ${w === week && !lot.closed ? 'wk-now' : ''}`}>
-            <span>{w}주</span>
+            <span title={`${md(weekSun(lot.inDate, w))}~${md(weekSat(lot.inDate, w))}`}>{w}주 <span className="opacity-70">{md(weekSun(lot.inDate, w))}~</span></span>
             <CommitInput type="number" value={byWeek.get(w) || ''} placeholder="0" onCommit={(v) => setWeek(w, num(v))} className="wk-inp" />
           </label>
         ))}

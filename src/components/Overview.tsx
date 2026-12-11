@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useStore } from '../lib/store';
 import { derive, lotLabel, n0, pct } from '../lib/calc';
-import { addDays, diffDays, md, today, weekday, ymd } from '../lib/date';
+import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
 import { BarList, Card, Kpi } from './ui';
 
 export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (v: string) => void }) {
@@ -16,7 +16,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
     const net = active.reduce((s, r) => s + r.x.net, 0);
     const surv = net ? active.reduce((s, r) => s + r.x.ship + r.x.stock, 0) / net : 0;
     const shipMonth = lots.flatMap((l) => l.ships).filter((s) => s.date.startsWith(month)).reduce((s, x) => s + x.count, 0);
-    const wk = addDays(now, -6);
+    const wk = weekStart(now);
     const lossWeek = lots.flatMap((l) => l.losses).filter((x) => x.date >= wk && x.date <= now).reduce((s, x) => s + x.count, 0);
     const next7 = Array.from({ length: 7 }, (_, i) => addDays(now, i));
     const planByDay = next7.map((day) => ({
@@ -58,7 +58,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Kpi label="사육중 평균 육성율" value={pct(d.surv)} note={`기준 ${pct(params.survivalCut, 0)}`} />
-          <Kpi label="최근 7일 손실" value={n0(d.lossWeek)} unit="두" />
+          <Kpi label="이번 주 손실 (일~토)" value={n0(d.lossWeek)} unit="두" />
           <Kpi label={`${Number(month.slice(5))}월 출하 실적`} value={n0(d.shipMonth)} unit="두" />
           <Kpi label="향후 7일 출하계획" value={n0(plan7)} unit="두" />
         </div>

@@ -1,5 +1,5 @@
 import type { LossEntry, LotRec, Params, ShipType } from '../types';
-import { addDays, diffDays } from './date';
+import { addDays, diffDays, today, weekLossDate, weekNo } from './date';
 
 export interface Derived {
   net: number; // 실정산 두수
@@ -40,7 +40,7 @@ export function derive(lot: LotRec, p: Params, now: string): Derived {
     net,
     avgW,
     age,
-    week: Math.floor(diffDays(lot.inDate, now) / 7) + 1,
+    week: weekNo(lot.inDate, now),
     loss,
     lossRate: net ? loss / net : 0,
     ship,
@@ -77,7 +77,7 @@ export const insLoss = (lot: LotRec) => lot.losses.filter((l) => l.kind === '보
 /** 해당 주차의 손실 합계를 count 로 바꾸는 패치 */
 export function weekLossPatch(cur: LotRec, w: number, count: number): { losses: LossEntry[] } {
   const keep = cur.losses.filter((l) => !(l.week === w && l.kind !== '보험차감'));
-  const add: LossEntry[] = count ? [{ id: newId('l'), date: addDays(cur.inDate, w * 7 - 1), week: w, count, kind: '폐사', memo: '' }] : [];
+  const add: LossEntry[] = count ? [{ id: newId('l'), date: weekLossDate(cur.inDate, w, today()), week: w, count, kind: '폐사', memo: '' }] : [];
   return { losses: [...keep, ...add] };
 }
 

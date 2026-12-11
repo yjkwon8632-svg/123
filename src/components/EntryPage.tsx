@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useStore } from '../lib/store';
 import { derive, lotLabel, n0, newId } from '../lib/calc';
-import { diffDays, isDate, today, ymd } from '../lib/date';
+import { isDate, today, weekNo, ymd } from '../lib/date';
 import { LOSS_KINDS, SHIP_TYPES } from '../types';
 import type { Lot, LossKind, ShipType } from '../types';
 import { Card, Field } from './ui';
@@ -28,7 +28,7 @@ export function EntryPage({ openLot }: { openLot: (id: string) => void }) {
     const c = num(loss.count);
     const l = lots.find((x) => x.id === loss.lot);
     if (!l || !c || !isDate(loss.date)) return;
-    const week = loss.kind === '보험차감' ? 0 : Math.max(1, Math.floor(diffDays(l.inDate, loss.date) / 7) + 1);
+    const week = loss.kind === '보험차감' ? 0 : Math.max(1, weekNo(l.inDate, loss.date));
     patchLot(l.id, (cur) => ({ losses: [...cur.losses, { id: newId('l'), date: loss.date, week, count: c, kind: loss.kind, memo: loss.memo.trim() }] }),
       `${lotLabel(l)} ${loss.kind} ${c}두 (${week ? `${week}주차` : '보험'}) 저장`)
       .then(() => setLoss((p) => ({ ...p, count: '', memo: '' }))).catch(() => {});
@@ -49,7 +49,7 @@ export function EntryPage({ openLot }: { openLot: (id: string) => void }) {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="text-[clamp(26px,4vw,36px)] leading-tight font-bold">빠른 입력</h1>
-        <p className="text-sm text-[var(--muted)]">저장 즉시 모든 화면과 다른 사람의 화면에 반영됩니다. 손실은 전입일 기준 주차로 자동 분류됩니다.</p>
+        <p className="text-sm text-[var(--muted)]">저장 즉시 모든 화면과 다른 사람의 화면에 반영됩니다. 손실은 날짜로 주차(일~토, 전입일이 속한 주가 1주차)가 자동 계산됩니다.</p>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
