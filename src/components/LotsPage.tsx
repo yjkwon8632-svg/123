@@ -3,7 +3,8 @@ import { useStore } from '../lib/store';
 import { derive, lotLabel, monthLabel, n0, n1, nextShipLabel, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
 import type { Derived } from '../lib/calc';
 import { isDate, md, today, weekNo, weekSat, weekSun, ymd } from '../lib/date';
-import type { LotRec } from '../types';
+import type { LotRec, Vaccines } from '../types';
+import { VAX, dueLabel, parseDay } from '../lib/vax';
 import { Chip, CommitInput } from './ui';
 
 type Filter = 'open' | 'settled' | 'all';
@@ -274,6 +275,30 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
 }
 
 /* ---------- 현황 요약 표 ---------- */
+/** 접종일 칸: 기록한 날짜(초록) 또는 예정일(회색 안내) */
+function VaxCell({ l, k, active, now }: { l: LotRec; k: keyof Vaccines; active: boolean; now: string }) {
+  const { patchLot } = useStore();
+  const v = VAX.find((x) => x.key === k)!;
+  const raw = l.vaccines[k] || '';
+  const due = v.due(l.inDate);
+  const late = active && !raw && !!due && due < now;
+  return (
+    <td className={`cell vax ${raw ? 'done' : late ? 'late' : ''}`} onClick={(e) => e.stopPropagation()}
+      title={`${v.label}${v.rule ? ` · ${v.rule} (예정 ${dueLabel(k, l.inDate)})` : ''}${raw ? ` · 접종 ${raw}` : ''}\n예: 12/14`}>
+      <CommitInput
+        value={isDate(raw) ? md(raw) : raw}
+        placeholder={active ? dueLabel(k, l.inDate).split('~')[0] : ''}
+        onCommit={(s) => {
+          const d = parseDay(s, l.inDate);
+          if (d === null) return;
+          patchLot(l.id, (cur) => ({ vaccines: { ...cur.vaccines, [k]: d } }), `${lotLabel(l)} ${v.label} ${d ? md(d) : '삭제'}`).catch(() => {});
+        }}
+        aria-label={`${lotLabel(l)} ${v.label} 접종일`}
+      />
+    </td>
+  );
+}
+
 function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void }) {
   const { params } = useStore();
   const tot = rows.reduce(
@@ -286,9 +311,11 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
         <table className="tbl summary fit">
           <thead>
             <tr>
-              <th className="c-farm">농가</th><th className="c-grp">그룹명</th><th className="c-barn">동</th><th>전입일</th><th>일령</th><th>자돈</th>
-              <th className="r">실정산</th><th className="r">평체</th><th className="r">손실</th><th className="r">손실율</th>
-              <th className="r">출하</th><th className="r">현재고</th><th className="r">육성율</th><th>첫출하<br />예상</th>
+              <th className="c-farm">농가</th><th className="c-grp">그룹명</th><th className="c-barn">동</th><th className="c-date">전입일<br />일령</th><th>자돈</th>
+              <th>크레임</th><th>실정산</th><th>평체</th><th>손실<br />손실율</th>
+              <th>출하</th><th>현재고</th><th>육성율</th>
+              {VAX.map((v) => <th key={v.key} className="vaxh" title={v.rule}>{v.label}{v.rule && <><br /><span className="font-normal">{v.rule.replace('전입 후 ', '').replace('전입 ', '')}</span></>}</th>)}
+              <th>첫출하<br />예상</th>
               <th className="r">출하예상</th><th className="c-next">다음 출하</th><th className="c-settle">사육비<br />정산</th>
             </tr>
           </thead>
@@ -298,36 +325,37 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <FarmCell rows={rows} i={i} />
                 <td>{shortGroup(l.groupName)}</td>
                 <td className="font-medium">{l.barn}</td>
-                <td>{ymd(l.inDate)}</td>
-                <td className="r num">{x.age}</td>
-                <td>{l.source}</td>
-                <td className="r num">{n0(x.net)}</td>
-                <td className="r num">{n1(x.avgW)}</td>
-                <td className="r num">{n0(x.loss)}</td>
-                <td className={`r num ${x.lossRate > 1 - params.survivalCut ? 'warn' : ''}`}>{pct(x.lossRate)}</td>
-                <td className="r num">{n0(x.ship)}</td>
-                <td className="r num font-semibold">{n0(x.stock)}</td>
-                <td className="r num">{pct(x.survival)}</td>
-                <td>{x.active ? ymd(x.firstShip) : ''}</td>
-                <td className="r num">{x.active ? n0(x.expected) : ''}</td>
+                <td>{ymd(l.inDate)}<div className="sub">{x.age}일</div></td>
+                <td title={l.source}>{l.source}</td>
+                <td className="num">{l.claim ? n0(l.claim) : 0}</td>
+                <td className="num">{n0(x.net)}</td>
+                <td className="num">{n1(x.avgW)}</td>
+                <td className="num">{n0(x.loss)}<div className={`sub ${x.lossRate > 1 - params.survivalCut ? 'warn' : ''}`}>{pct(x.lossRate)}</div></td>
+                <td className="num">{n0(x.ship)}</td>
+                <td className="num font-semibold">{n0(x.stock)}</td>
+                <td className="num">{pct(x.survival)}</td>
+                {VAX.map((v) => <VaxCell key={v.key} l={l} k={v.key} active={x.active} now={today()} />)}
+                <td>{x.active ? md(x.firstShip) : ''}</td>
+                <td className="num">{x.active ? n0(x.expected) : ''}</td>
                 <td className="font-medium text-[var(--green)]">{nextShipLabel(x)}</td>
                 <SettleCell l={l} />
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={17} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
+            {!rows.length && <tr><td colSpan={21} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
               <tr>
-                <td>합계</td><td colSpan={5} />
-                <td className="r num">{n0(tot.net)}</td><td />
-                <td className="r num">{n0(tot.loss)}</td>
-                <td className="r num">{pct(tot.net ? tot.loss / tot.net : 0)}</td>
-                <td className="r num">{n0(tot.ship)}</td>
-                <td className="r num">{n0(tot.stock)}</td>
-                <td className="r num">{pct(tot.net ? (tot.ship + tot.stock) / tot.net : 0)}</td>
+                <td>합계</td><td colSpan={4} />
+                <td className="num">{n0(rows.reduce((s, r) => s + (r.l.claim || 0), 0))}</td>
+                <td className="num">{n0(tot.net)}</td><td />
+                <td className="num">{n0(tot.loss)}<div className="sub">{pct(tot.net ? tot.loss / tot.net : 0)}</div></td>
+                <td className="num">{n0(tot.ship)}</td>
+                <td className="num">{n0(tot.stock)}</td>
+                <td className="num">{pct(tot.net ? (tot.ship + tot.stock) / tot.net : 0)}</td>
+                <td colSpan={4} />
                 <td />
-                <td className="r num">{n0(tot.exp)}</td>
+                <td className="num">{n0(tot.exp)}</td>
                 <td />
                 <td />
               </tr>

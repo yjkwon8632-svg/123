@@ -6,6 +6,7 @@ import { isDate, md, today, weekSat, weekSun, weekday, ymd } from '../lib/date';
 import { SHIP_TYPES } from '../types';
 import type { Lot, LotRec, ShipType } from '../types';
 import { CommitInput, ConfirmButton, Field } from './ui';
+import { VAX, dueLabel } from '../lib/vax';
 
 const num = (v: string) => (v.trim() === '' ? 0 : Number(v.replace(/,/g, '')) || 0);
 
@@ -77,10 +78,16 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
               <Field label="전입 일령"><CommitInput type="number" value={lot.inAge ?? ''} onCommit={(v) => set({ inAge: v.trim() ? num(v) : null })} /></Field>
               <Field label="첫출하 보정(일)"><CommitInput type="number" value={lot.adjDays} onCommit={(v) => set({ adjDays: num(v) })} /></Field>
               <Field label="하절기 첫출하"><CommitInput value={lot.summerShip} onCommit={(v) => set({ summerShip: v.trim() })} /></Field>
-              <Field label="구제역"><CommitInput value={lot.vaccines.fmd} onCommit={(v) => set({ vaccines: { ...lot.vaccines, fmd: v.trim() } })} /></Field>
-              <Field label="APX"><CommitInput value={lot.vaccines.apx} onCommit={(v) => set({ vaccines: { ...lot.vaccines, apx: v.trim() } })} /></Field>
-              <Field label="PRRS"><CommitInput value={lot.vaccines.prrs} onCommit={(v) => set({ vaccines: { ...lot.vaccines, prrs: v.trim() } })} /></Field>
-              <Field label="구충"><CommitInput value={lot.vaccines.deworm} onCommit={(v) => set({ vaccines: { ...lot.vaccines, deworm: v.trim() } })} /></Field>
+              {VAX.map((v) => {
+                const raw = lot.vaccines[v.key] || '';
+                const due = dueLabel(v.key, lot.inDate);
+                return (
+                  <Field key={v.key} label={`${v.label}${due ? ` · 예정 ${due}` : ''}${raw && !isDate(raw) ? ` · 기존 '${raw}'` : ''}`}>
+                    <CommitInput type="date" value={isDate(raw) ? raw : ''}
+                      onCommit={(d) => patchLot(lot.id, (cur) => ({ vaccines: { ...cur.vaccines, [v.key]: d } }), `${v.label} 접종일 저장`).catch(() => {})} />
+                  </Field>
+                );
+              })}
               <Field label="종료일"><CommitInput value={lot.endDate} onCommit={(v) => set({ endDate: v.trim() })} /></Field>
               <Field label="메모" wide><CommitInput value={lot.memo} onCommit={(v) => set({ memo: v })} /></Field>
             </div>

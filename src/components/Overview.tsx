@@ -3,6 +3,8 @@ import { useStore } from '../lib/store';
 import { derive, lotLabel, n0, nextShipLabel, pct } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
 import { BarList, Card, Kpi } from './ui';
+import { VAX, weekVax } from '../lib/vax';
+import type { Vaccines } from '../types';
 
 export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (v: string) => void }) {
   const { lots, params } = useStore();
@@ -33,7 +35,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
       value: lots.flatMap((l) => l.ships).filter((s) => s.date.startsWith(m)).reduce((s, x) => s + x.count, 0),
     }));
     const upcoming = [...active].sort((a, b) => a.x.firstShip.localeCompare(b.x.firstShip));
-    return { active, stock, surv, shipMonth, lossWeek, planByDay, farms, shipByMonth, upcoming };
+    return { rows, active, stock, surv, shipMonth, lossWeek, planByDay, farms, shipByMonth, upcoming };
   }, [lots, params, now, month]);
 
   const plan7 = d.planByDay.reduce((s, p) => s + p.count, 0);
@@ -63,6 +65,8 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
           <Kpi label="향후 7일 출하계획" value={n0(plan7)} unit="두" />
         </div>
       </div>
+
+      <VaxWeek rows={d.rows} now={now} openLot={openLot} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="향후 7일 출하계획" right={<button className="link" onClick={() => go('plan')}>계획 편집 →</button>}>
@@ -115,5 +119,54 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
         <BarList rows={d.shipByMonth} unit="두" />
       </Card>
     </div>
+  );
+}
+
+/** 이번 주(일~토) 구제역·구충 예정 농장. 지난주까지 예정인데 기록이 없으면 '지남' */
+function VaxWeek({ rows, now, openLot }: { rows: { l: import('../types').LotRec; x: { active: boolean } }[]; now: string; openLot: (id: string) => void }) {
+  const ws = weekStart(now);
+  const lots = rows.map((r) => ({ l: r.l, active: r.x.active }));
+  const keys: (keyof Vaccines)[] = ['fmd', 'deworm'];
+  return (
+    <Card title={`이번 주 접종 예정 (${md(ws)}~${md(addDays(ws, 6))})`} right={<span className="text-[13px] text-[var(--muted)]">접종일은 사육현황 → 현황 요약에서 입력</span>}>
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {keys.map((k) => {
+          const v = VAX.find((x) => x.key === k)!;
+          const all = weekVax(lots, k, now);
+          const list = all.filter((r) => r.dueWeek);
+          const late = all.filter((r) => r.late);
+          const farms = [...new Set(list.map((r) => r.l.farm))];
+          return (
+            <div key={k}>
+              <h3 className="mb-2 flex items-baseline gap-2 text-[15px] font-bold">
+                {v.label} <span className="text-[13px] font-normal text-[var(--muted)]">{v.rule} · {farms.length}개 농장</span>
+              </h3>
+              {farms.length ? (
+                <ul className="divide-y divide-[var(--line)] rounded-lg border border-[var(--line)]">
+                  {farms.map((f) => (
+                    <li key={f} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                      <span className="min-w-20 font-semibold">{f}</span>
+                      {list.filter((r) => r.l.farm === f).map((r) => (
+                        <button key={r.l.id} className={`vaxchip ${r.done ? 'done' : r.late ? 'late' : ''}`} onClick={() => openLot(r.l.id)}
+                          title={r.done ? `접종 ${r.done}` : r.late ? '예정일이 지났는데 기록이 없습니다' : '예정'}>
+                          {r.l.barn ? `${r.l.barn}동 ` : ''}{md(r.due)}({weekday(r.due)}) {r.done ? '완료' : r.late ? '지남' : '예정'}
+                        </button>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-[var(--muted)]">이번 주 예정 농장이 없습니다.</p>
+              )}
+              {late.length > 0 && (
+                <p className="mt-2 text-[13px] text-[var(--muted)]" title={late.map((r) => `${r.l.farm} ${r.l.barn} ${md(r.due)}`).join('\n')}>
+                  지난 3주 예정 중 접종일 기록 없음 <b className="text-[var(--ink)]">{late.length}건</b> (마우스를 올리면 목록)
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
