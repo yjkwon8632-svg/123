@@ -3,6 +3,8 @@ import { useStore } from '../lib/store';
 import { derive, groupLabel, n0, nextShipLabel, pct } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
 import { BarList, Card, Kpi } from './ui';
+import { shipDelay } from '../lib/plan';
+import type { Derived } from '../lib/calc';
 import { VAX, dueLabel, pendingVax, type VaxStatus } from '../lib/vax';
 
 export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (v: string) => void }) {
@@ -64,6 +66,8 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
           <Kpi label="향후 7일 출하계획" value={n0(plan7)} unit="두" />
         </div>
       </div>
+
+      <ShipDelay rows={d.rows} now={now} openLot={openLot} />
 
       <VaxWeek rows={d.rows} now={now} openLot={openLot} />
 
@@ -158,6 +162,52 @@ function VaxWeek({ rows, now, openLot }: { rows: { l: import('../types').LotRec;
           </div>
         ))}
       </div>
+    </Card>
+  );
+}
+
+/** 출하 지연: 원래 일정보다 실적이 반 차 이상 모자란 로트 */
+function ShipDelay({ rows, now, openLot }: { rows: { l: import('../types').LotRec; x: Derived }[]; now: string; openLot: (id: string) => void }) {
+  const { params } = useStore();
+  const list = rows
+    .filter((r) => r.x.active)
+    .map((r) => ({ ...r, dl: shipDelay(r.l, r.x, params, now) }))
+    .filter((r): r is typeof r & { dl: NonNullable<ReturnType<typeof shipDelay>> } => !!r.dl)
+    .sort((a, b) => b.dl.days - a.dl.days);
+  const behind = list.reduce((s, r) => s + r.dl.behind, 0);
+  return (
+    <Card
+      title={<span>출하 지연 {list.length > 0 && <span className="vax-alert">{list.length}개 배치 · {n0(behind)}두</span>}</span>}
+      right={<span className="text-[13px] text-[var(--muted)]">첫출하 예상일부터 자동 일정대로 실었어야 할 두수 대비 실적이 30두 이상 모자란 배치</span>}
+    >
+      {list.length ? (
+        <div className="scroll">
+          <table className="tbl stack">
+            <thead>
+              <tr>
+                <th>농장-구간</th><th>첫출하 예정</th><th>막탕 예정</th><th className="r">계획 누계</th><th className="r">출하 실적</th><th className="r">지연 두수</th><th>지연</th><th className="r">현재고</th><th>다음 출하</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map(({ l, x, dl }) => (
+                <tr key={l.id} onClick={() => openLot(l.id)} className="cursor-pointer">
+                  <td className="font-medium">{groupLabel(l)}{l.barn && <span className="ml-1 text-[12px] font-normal text-[var(--muted)]">{l.barn}동</span>}</td>
+                  <td>{md(x.firstShip)}({weekday(x.firstShip)})</td>
+                  <td className={dl.pastLast ? 'font-semibold text-[#d64541]' : ''}>{dl.lastDate ? `${md(dl.lastDate)}(${weekday(dl.lastDate)})` : ''}</td>
+                  <td className="r num">{n0(dl.dueSum)}</td>
+                  <td className="r num">{n0(x.ship)}</td>
+                  <td className="r num font-bold text-[#d64541]">{n0(dl.behind)}</td>
+                  <td><span className="delaytag">{dl.notStarted ? '미출하 · ' : ''}{dl.days}일 지연{dl.pastLast ? ' · 막탕 지남' : ''}</span></td>
+                  <td className="r num">{n0(x.stock)}</td>
+                  <td className="font-medium text-[var(--green)]">{nextShipLabel(x)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="text-sm text-[var(--muted)]">지연된 배치가 없습니다.</p>
+      )}
     </Card>
   );
 }

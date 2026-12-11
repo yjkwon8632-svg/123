@@ -104,3 +104,31 @@ function split(total: number, w: number[]): number[] {
   for (let left = total - out.reduce((a, b) => a + b, 0), k = 0; left > 0; left--, k = (k + 1) % order.length) out[order[k][1]]++;
   return out;
 }
+
+/**
+ * 출하 지연: 원래 일정(첫출하 예상일부터 자동 배정했을 때)대로라면 오늘 전까지 실었어야 할 두수와 실제 출하를 비교.
+ * 반 차(30두) 이상 모자라면 지연으로 봄.
+ */
+export function shipDelay(lot: LotRec, d: { stock: number; ship: number; firstShip: string }, p: Params, now: string) {
+  if (d.stock <= 0 || d.firstShip >= now) return null;
+  const truck = p.truckSize > 0 ? p.truckSize : DEFAULT_PARAMS.truckSize;
+  const total = d.stock + d.ship;
+  const base = autoPlan({ ...lot, ships: [] }, { stock: total, expected: total, firstShip: d.firstShip }, p, d.firstShip);
+  const due = base.filter((x) => x.date < now);
+  const dueSum = due.reduce((s, x) => s + x.count, 0);
+  const behind = dueSum - d.ship;
+  if (behind < truck / 2) return null;
+  // 실적으로 채우지 못한 첫 계획일부터 오늘까지
+  let cum = 0;
+  const miss = due.find((x) => (cum += x.count) > d.ship) ?? due[0];
+  const lastPlan = base[base.length - 1];
+  return {
+    behind,
+    dueSum,
+    days: diffDays(miss.date, now),
+    since: miss.date,
+    notStarted: d.ship === 0,
+    pastLast: !!lastPlan && lastPlan.date < now, // 막탕 예정일도 지남
+    lastDate: lastPlan?.date ?? '',
+  };
+}

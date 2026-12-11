@@ -228,3 +228,4 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .vaxrow { gap: 6px; padding: 6px 8px; }
 .vaxrow .vaxname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vaxrow .vaxtag { white-space: nowrap; min-width: 0; }
+.delaytag { display: inline-block; padding: 1px 10px; border-radius: 999px; background: #d64541; color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap; }
