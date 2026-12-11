@@ -137,3 +137,9 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .tbl td.farmcell { vertical-align: top; border-right: 1px solid var(--line); background: var(--bg); cursor: default; min-width: 120px; }
 .tbl tbody tr:hover td.farmcell { background: var(--bg); }
 .tbl .dim td.farmcell { color: var(--ink); }
+
+/* 표는 모두 가운데 정렬 */
+.tbl th, .tbl td, .tbl .r { text-align: center; }
+.tbl td .link, .tbl td button.link { text-align: center !important; }
+.tbl .cell .inp { text-align: center; margin-inline: auto; display: block; }
+.tbl td.farmcell { vertical-align: middle; }
