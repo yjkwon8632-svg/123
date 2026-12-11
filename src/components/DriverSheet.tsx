@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
+import { SHARE_FAIL, shareImage } from '../lib/share';
 import { addDays, md } from '../lib/date';
 import { DAYS } from '../lib/week';
 import type { ShipRow, ShipWeek } from '../types';
@@ -221,6 +222,10 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
     return () => removeEventListener('keydown', k);
   }, [onClose]);
 
+  const share = async () => {
+    const res = await shareImage(canvas!, file, `경기북부 출하 ${label}`);
+    if (res === 'no') notify(SHARE_FAIL, 'err');
+  };
   const copyImage = async () => {
     try {
       const blob = await new Promise<Blob>((ok, no) => canvas!.toBlob((b) => (b ? ok(b) : no()), 'image/png'));
@@ -239,11 +244,12 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
         <div className="sheet-bar">
           <b className="mr-auto">기사님용 출하표</b>
           <a className={`btn btn-dark btn-sm ${url ? '' : 'pointer-events-none opacity-50'}`} href={url || undefined} download={file}>이미지 저장</a>
+          <button className="btn btn-kakao btn-sm" onClick={share} disabled={!canvas}>카톡으로 보내기</button>
           <button className="btn btn-line btn-sm" onClick={copyImage} disabled={!canvas}>이미지 복사</button>
           <button className="btn btn-line btn-sm" onClick={copy}>글로 복사</button>
           <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="닫기">닫기</button>
         </div>
-        <p className="px-4 pb-2 text-[12px] text-[var(--muted)]">휴대폰에서는 아래 그림을 길게 눌러 저장하거나 공유하세요. 60두가 아닌 두수와 &lsquo;막탕&rsquo;은 빨간 글씨로 나옵니다.</p>
+        <p className="px-4 pb-2 text-[12px] text-[var(--muted)]">휴대폰·태블릿: 「카톡으로 보내기」를 누르고 카카오톡을 고르세요. 안 되면 아래 그림을 길게 눌러 공유하세요. 60두가 아닌 두수와 &lsquo;막탕&rsquo;은 빨간 글씨로 나옵니다.</p>
         <div className="sheet-img">
           {days.length ? (url ? <img src={url} alt={asText(days, label)} /> : <p className="p-10 text-center">만드는 중…</p>) : <p className="p-10 text-center">이 주에 출하가 없습니다.</p>}
         </div>
