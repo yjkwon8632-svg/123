@@ -289,16 +289,18 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .sheet-img { background: #e9e9e9; padding: 12px; }
 .sheet-img img { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
 
-/* 원료돈 주간 보고 */
-.tbl.fit.rawrep { min-width: 760px; }
-.rawrep th { font-weight: 700; color: var(--ink); }
-.rawrep .rr-sub { display: block; font-size: 11px; font-weight: 500; color: #d62d20; }
-.rawrep .rr-label { width: 92px; font-weight: 700; text-align: center; }
-.rawrep th.tot, .rawrep td.tot { background: light-dark(#fff6d6, #2f2a14); font-weight: 700; }
-.rawrep th.cur, .rawrep td.cur { background: var(--green-soft); }
-.rawrep td.later .inp, .rawrep td.later { color: var(--muted); }
-.rawrep td.cell .inp { width: 100%; min-width: 0; min-height: 30px; padding: 2px 6px; text-align: right; font-size: 13.5px; border-color: transparent; background: var(--soft); }
+/* 원료돈 주간 보고 (1팀) */
+.rawrep-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) { .rawrep-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.tbl.fit.rawrep { min-width: 0; font-size: 13.5px; }
+.rawrep th { font-weight: 600; color: var(--ink); background: var(--bg); }
+.rawrep th.rr-title { width: 104px; font-weight: 700; }
+.rawrep th.rr-title.wk { background: light-dark(#a9d08e, #2f4a22); }
+.rawrep th.rr-title.cum { background: light-dark(#f4b084, #4a2e18); }
+.rawrep td.rr-label { font-weight: 500; text-align: center; }
+.rawrep tr.rr-sum td { background: light-dark(#ffff00, #4a4a10) !important; font-weight: 700; }
+.rawrep tr.rr-team td { background: light-dark(#fce4d6, #3e2a20) !important; font-weight: 700; }
+.rawrep td.num { text-align: right; padding-right: 10px; font-variant-numeric: tabular-nums; }
+.rawrep td.cell .inp { width: 100%; min-width: 0; min-height: 28px; padding: 2px 8px; text-align: right; font-size: 13.5px; border-color: transparent; background: var(--soft); }
 .rawrep td.cell .inp::placeholder { color: var(--muted); opacity: .55; }
-.rawrep td.num { text-align: right; padding-right: 10px; }
-.rawrep tr.rr-diff td { background: light-dark(#f6f6f6, #1c1c1c); }
 .rawrep td.neg { color: #d62d20; font-weight: 700; }

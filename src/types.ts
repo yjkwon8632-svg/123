@@ -117,6 +117,8 @@ export interface MoveRow {
 }
 
 /** 한 주(일~토) 문서. id = 그 주 일요일 YYYY-MM-DD */
+export interface TeamNums { raw: number | null; req: number | null; conf: number | null }
+
 export interface ShipWeek {
   week: string;
   rows: ShipRow[];
@@ -124,6 +126,8 @@ export interface ShipWeek {
   raw: number | null; // 원료돈
   request: number | null; // 요청
   confirmed: number | null; // 확정 (경기북부(외))
+  /** 1팀 보고용 다른 구분(이천·삼죽·음성 동복, 음성 신선)의 원료돈·요청·확정 */
+  teams?: Record<string, TeamNums>;
   done: boolean; // 주간 확정 완료
   doneBy: string;
   doneAt: string;
