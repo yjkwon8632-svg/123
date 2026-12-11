@@ -178,7 +178,7 @@ function ParamsCard() {
     saveParams({
       targetWeight: Number(p.t) || 114,
       adg: Number(p.a) || 0.95,
-      survivalCut: (Number(p.s) || 95) / 100,
+      survivalCut: (Number(p.s) || 96) / 100,
       truckSize: Number(p.k) || 60,
       firstRate: (Number(p.f) >= 0 && p.f !== '' ? Number(p.f) : 10) / 100,
       curve: curve.length ? curve : DEFAULT_PARAMS.curve,

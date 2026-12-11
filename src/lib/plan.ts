@@ -34,7 +34,8 @@ export function autoPlan(lot: LotRec, d: { stock: number; expected: number; firs
     anchor = shipped[0];
     const cur = diffDays(weekStart(anchor), weekStart(now)) / 7 + 1;
     const from = cur + (shipped.some((s) => s >= weekStart(now)) ? 1 : 0); // 이번 주에 이미 실었으면 다음 주부터
-    if (from > slots) amt.set(from, total); // 예정 주차를 넘김: 남은 두수를 한 번에
+    // 예정 주차를 넘겼거나 남은 두수가 막탕(2차) 이내면 한 번에
+    if (from > slots || total <= cap) amt.set(from, total);
     else spread(amt, total, from, curve, slots, cap);
   }
 
@@ -47,6 +48,19 @@ export function autoPlan(lot: LotRec, d: { stock: number; expected: number; firs
   const last = keys[keys.length - 1];
   const prev = [...keys].reverse().find((k) => k !== last && amt.get(k)! > 0) ?? keys[keys.length - 2];
   if (prev !== undefined && amt.get(last)! > cap) { amt.set(prev, amt.get(prev)! + amt.get(last)! - cap); amt.set(last, cap); }
+
+  // 끝자리를 0으로: 막탕 앞 주들은 10두 단위로 반올림하고, 막탕이 나머지를 받음
+  const live = keys.filter((k) => amt.get(k)! > 0);
+  if (live.length > 1) {
+    const tail = live[live.length - 1];
+    for (const k of live.slice(0, -1)) amt.set(k, Math.max(10, Math.round(amt.get(k)! / 10) * 10));
+    let rest = total - live.slice(0, -1).reduce((s, k) => s + amt.get(k)!, 0);
+    // 반올림으로 막탕이 모자라면 앞 주에서 10두씩 덜어냄
+    for (let i = live.length - 2; rest < 1 && i >= 0; i--) {
+      while (rest < 1 && amt.get(live[i])! > 10) { amt.set(live[i], amt.get(live[i])! - 10); rest += 10; }
+    }
+    amt.set(tail, rest);
+  }
 
   return keys
     .filter((k) => amt.get(k)! > 0)

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useStore } from '../lib/store';
-import { derive, lotLabel, n0, pct } from '../lib/calc';
+import { derive, lotLabel, n0, nextShipLabel, pct } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
 import { BarList, Card, Kpi } from './ui';
 
@@ -87,7 +87,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
           <table className="tbl stack">
             <thead>
               <tr>
-                <th>농가 · 동</th><th>전입일</th><th className="r">일령</th><th className="r">현재고</th><th className="r">육성율</th><th>첫출하 예상</th><th className="r">출하예상</th><th className="r">계획</th><th className="r">잔여</th>
+                <th>농가 · 동</th><th>전입일</th><th className="r">일령</th><th className="r">현재고</th><th className="r">육성율</th><th>첫출하 예상</th><th className="r">출하예상</th><th>다음 출하</th>
               </tr>
             </thead>
             <tbody>
@@ -102,8 +102,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
                     <td className={`r num ${x.survival < params.survivalCut ? 'warn' : ''}`}>{pct(x.survival)}</td>
                     <td>{ymd(x.firstShip)} <span className={`tag ${dd <= 0 ? 'tag-hot' : dd <= 14 ? 'tag-soon' : ''}`}>{dd <= 0 ? '출하기' : `D-${dd}`}</span></td>
                     <td className="r num">{n0(x.expected)}</td>
-                    <td className="r num">{n0(x.planTotal)}</td>
-                    <td className={`r num ${Math.round(x.remain) < 0 ? 'warn' : ''}`}>{n0(x.remain)}</td>
+                    <td className="font-medium text-[var(--green)]">{nextShipLabel(x)}</td>
                   </tr>
                 );
               })}

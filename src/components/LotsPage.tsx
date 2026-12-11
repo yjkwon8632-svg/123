@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { derive, insLoss, insLossPatch, lotLabel, monthLabel, n0, n1, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
+import { derive, insLoss, insLossPatch, lotLabel, monthLabel, n0, n1, nextShipLabel, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
 import type { Derived } from '../lib/calc';
 import { isDate, md, today, weekNo, weekSat, weekSun, ymd } from '../lib/date';
 import type { LotRec } from '../types';
@@ -273,8 +273,8 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
 function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void }) {
   const { params } = useStore();
   const tot = rows.reduce(
-    (a, { x }) => ({ net: a.net + x.net, loss: a.loss + x.loss, ship: a.ship + x.ship, stock: a.stock + x.stock, exp: a.exp + (x.active ? x.expected : 0), plan: a.plan + x.planTotal }),
-    { net: 0, loss: 0, ship: 0, stock: 0, exp: 0, plan: 0 },
+    (a, { x }) => ({ net: a.net + x.net, loss: a.loss + x.loss, ship: a.ship + x.ship, stock: a.stock + x.stock, exp: a.exp + (x.active ? x.expected : 0) }),
+    { net: 0, loss: 0, ship: 0, stock: 0, exp: 0 },
   );
   return (
     <div className="card p-0">
@@ -285,7 +285,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
               <th className="sticky-col">농가</th><th>그룹명</th><th>동</th><th>전입일</th><th className="r">일령</th><th>자돈</th>
               <th className="r">실정산</th><th className="r">평체</th><th className="r">손실</th><th className="r">손실율</th>
               <th className="r">출하</th><th className="r">현재고</th><th className="r">육성율</th><th>첫출하 예상</th>
-              <th className="r">출하예상</th><th className="r">계획</th><th className="r">잔여</th><th>사육비 정산</th>
+              <th className="r">출하예상</th><th>다음 출하</th><th>사육비 정산</th>
             </tr>
           </thead>
           <tbody>
@@ -306,12 +306,11 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <td className="r num">{pct(x.survival)}</td>
                 <td>{x.active ? ymd(x.firstShip) : ''}</td>
                 <td className="r num">{x.active ? n0(x.expected) : ''}</td>
-                <td className="r num">{x.planTotal ? n0(x.planTotal) : ''}</td>
-                <td className={`r num ${Math.round(x.remain) < 0 ? 'warn' : ''}`}>{x.active || x.planTotal ? n0(x.remain) : ''}</td>
+                <td className="font-medium text-[var(--green)]">{nextShipLabel(x)}</td>
                 <SettleCell l={l} />
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={18} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
+            {!rows.length && <tr><td colSpan={17} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
@@ -325,8 +324,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <td className="r num">{pct(tot.net ? (tot.ship + tot.stock) / tot.net : 0)}</td>
                 <td />
                 <td className="r num">{n0(tot.exp)}</td>
-                <td className="r num">{n0(tot.plan)}</td>
-                <td className="r num">{n0(tot.exp - tot.plan)}</td>
+                <td />
                 <td />
               </tr>
             </tfoot>

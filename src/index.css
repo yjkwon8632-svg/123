@@ -166,3 +166,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .chip-auto { background: var(--green-soft); color: var(--green); }
 .chip-manual { background: light-dark(#fff1d6, #3d2e10); color: light-dark(#9a5b00, #f0b54d); }
 .tbl td.cell.auto .inp { color: var(--green); font-weight: 600; background: light-dark(#effbf4, #0f2b1d); }
+.tbl td.pcell { min-width: 64px; padding: 6px 4px; }
+.tbl td.pcell.has { background: var(--green-soft); }
+.tbl td.pcell b { display: block; font-size: 15px; color: var(--green); font-variant-numeric: tabular-nums; }
+.tbl td.pcell span { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; }

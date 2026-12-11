@@ -1,5 +1,5 @@
 import type { LossEntry, LotRec, Params, PlanEntry, ShipType } from '../types';
-import { addDays, diffDays, today, weekLossDate, weekNo } from './date';
+import { addDays, diffDays, md, today, weekLossDate, weekNo, weekday } from './date';
 import { autoPlan } from './plan';
 
 export interface Derived {
@@ -44,10 +44,9 @@ export function derive(lot: LotRec, p: Params, now: string): Derived {
   const growDays = avgW > 0 ? (p.targetWeight - avgW) / p.adg : 160 - (lot.inAge || 0);
   const firstShip = addDays(lot.inDate, Math.floor(growDays + (lot.adjDays || 0)));
   const expected = ship > 0 ? stock : survival > p.survivalCut ? net * p.survivalCut : stock;
-  const planAuto = lot.planMode !== 'manual';
-  const plans = planAuto
-    ? [...lot.plans.filter((x) => x.date < now), ...(stock > 0 ? autoPlan(lot, { stock, expected, firstShip }, p, now) : [])]
-    : lot.plans;
+  // 출하계획은 항상 자동 계산 (저장된 계획은 지난 것만 기록으로 보여줌)
+  const planAuto = true;
+  const plans = [...lot.plans.filter((x) => x.date < now), ...(stock > 0 ? autoPlan(lot, { stock, expected, firstShip }, p, now) : [])];
   const planTotal = sum(plans.filter((x) => x.date >= now));
   return {
     net,
@@ -110,11 +109,8 @@ export const shortGroup = (g: string) => (g || '').replace(/^.*?-(?=\d{4})/, '')
 /** 정산월 표시: 2026-11 → 26년 11월 */
 export const monthLabel = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? `${m.slice(2, 4)}년 ${Number(m.slice(5))}월` : m);
 
-/** 계획을 직접 고치기 전에: 자동 계획을 저장된 계획으로 바꿈 (지난 계획은 그대로) */
-export function manualPlans(cur: LotRec, p: Params, now: string): PlanEntry[] {
-  if (cur.planMode === 'manual') return cur.plans;
-  return derive(cur, p, now).plans.map((x) => (x.auto ? { id: newId('p'), date: x.date, count: x.count } : x));
-}
-
-/** 자동 계획으로 되돌림: 오늘 이후 저장된 계획을 지움 */
-export const autoPlansPatch = (cur: LotRec, now: string) => ({ planMode: 'auto' as const, plans: cur.plans.filter((x) => x.date < now) });
+/** 다음 자동 출하 계획: '12/14(월) 60두' */
+export const nextShipLabel = (x: Derived) => {
+  const p = x.plans.find((q) => q.auto);
+  return p ? `${md(p.date)}(${weekday(p.date)}) ${n0(p.count)}두` : '';
+};
