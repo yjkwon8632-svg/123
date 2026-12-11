@@ -101,7 +101,7 @@ function groupByFarm(list: Omit<Row, 'span'>[], farmOrder: string[]): Row[] {
   return out;
 }
 
-/** 합쳐진 농가 칸: 농가명 + 로트 수 + 현재고 합계 */
+/** 합쳐진 농가 칸: 농가명 + 현재고 합계 + 육성율 */
 function FarmCell({ rows, i }: { rows: Row[]; i: number }) {
   const r = rows[i];
   if (!r.span) return null;
@@ -114,12 +114,23 @@ function FarmCell({ rows, i }: { rows: Row[]; i: number }) {
   return (
     <td rowSpan={r.span} className="farmcell sticky-col" onClick={(e) => e.stopPropagation()}>
       <div className="font-bold">{r.l.farm}</div>
-      <div className="text-[12px] text-[var(--muted)]">{r.span}개 로트{stock ? ` · 재고 ${n0(stock)}` : ''}</div>
+      {stock > 0 && <div className="text-[12px] text-[var(--muted)]">재고 {n0(stock)}</div>}
       {net > 0 && (
         <div className="farm-surv" title="(출하 + 현재고) ÷ 실정산">육성율 {pct(alive / net)}</div>
       )}
     </td>
   );
+}
+
+/** '26-11', '2026-11', '26.11', '2611' → '2026-11'. 빈 값은 '', 알 수 없으면 null */
+function toMonth(v: string): string | null {
+  const t = v.trim();
+  if (!t) return '';
+  const m = t.match(/^(\d{2}|\d{4})\D?(\d{1,2})$/);
+  if (!m) return null;
+  const y = m[1].length === 2 ? `20${m[1]}` : m[1];
+  const mo = Number(m[2]);
+  return mo >= 1 && mo <= 12 ? `${y}-${String(mo).padStart(2, '0')}` : null;
 }
 
 /** 사육비 정산 체크 + 정산월 */
@@ -133,9 +144,14 @@ function SettleCell({ l }: { l: LotRec }) {
       <label className="inline-flex items-center gap-1.5">
         <input type="checkbox" className="size-5 accent-[#1d8a57]" checked={!!l.settled} onChange={(e) => toggle(e.target.checked)} aria-label={`${lotLabel(l)} 사육비 정산 완료`} />
         <CommitInput
-          type="month"
-          value={/^\d{4}-\d{2}$/.test(l.settleMonth) ? l.settleMonth : ''}
-          onCommit={(v) => patchLot(l.id, () => ({ settleMonth: v }), `${lotLabel(l)} 정산월 ${monthLabel(v) || '삭제'}`).catch(() => {})}
+          value={/^\d{4}-\d{2}$/.test(l.settleMonth) ? l.settleMonth.slice(2) : ''}
+          placeholder="연-월"
+          title="정산월 (예: 26-11)"
+          onCommit={(v) => {
+            const m = toMonth(v);
+            if (m === null) return;
+            patchLot(l.id, () => ({ settleMonth: m }), `${lotLabel(l)} 정산월 ${monthLabel(m) || '삭제'}`).catch(() => {});
+          }}
           className="month-inp"
           aria-label={`${lotLabel(l)} 정산월`}
         />
@@ -175,7 +191,7 @@ function MonthSummary({ rows, month }: { rows: Row[]; month: string }) {
 function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: string) => void; now: string; refDate: string }) {
   const { patchLot } = useStore();
   const maps = rows.map(({ l }) => weekLossMap(l));
-  const weeksN = Math.min(40, Math.max(20, ...rows.map((r) => r.x.endWeek), ...maps.flatMap((m) => [...m.keys()])));
+  const weeksN = Math.min(40, Math.max(1, ...rows.map((r) => r.x.endWeek), ...maps.flatMap((m) => [...m.keys()])));
   const weeks = Array.from({ length: weeksN }, (_, i) => i + 1);
 
   const setWeek = (l: LotRec, w: number, count: number) =>
@@ -189,21 +205,19 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
   return (
     <div className="card p-0">
       <div className="scroll">
-        <table className="tbl lossgrid">
+        <table className="tbl lossgrid fit">
           <thead>
             <tr>
-              <th className="sticky-col">농가</th>
-              <th>그룹명</th>
-              <th>동</th>
-              <th>전입일</th>
-              <th className="r">일령</th>
-              <th className="r">실정산</th>
-              {weeks.map((w) => <th key={w} className="r wcol">{w}주</th>)}
-              <th className="r wcol">보험차감</th>
-              <th className="r">누계</th>
-              <th className="r">손실율</th>
-              <th className="r">현재고</th>
-              <th>사육비 정산</th>
+              <th className="c-farm">농가</th>
+              <th className="c-grp">그룹명</th>
+              <th className="c-barn">동</th>
+              <th className="c-date">전입일<br />일령</th>
+              <th className="c-num">실정산</th>
+              {weeks.map((w) => <th key={w} className="wcol">{w}주</th>)}
+              <th className="c-ins">보험<br />차감</th>
+              <th className="c-num2">누계<br />손실율</th>
+              <th className="c-num">현재고</th>
+              <th className="c-settle">사육비<br />정산</th>
             </tr>
           </thead>
           <tbody>
@@ -221,9 +235,8 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
                     {l.barn}
                     {showRef && <div className="refwk">{refWeek}주차</div>}
                   </td>
-                  <td>{ymd(l.inDate)}</td>
-                  <td className="r num">{x.age}</td>
-                  <td className="r num">{n0(x.net)}</td>
+                  <td>{ymd(l.inDate)}<div className="sub">{x.age}일</div></td>
+                  <td className="num">{n0(x.net)}</td>
                   {weeks.map((w) => {
                     const future = live && w > nowWeek;
                     const v = m.get(w) ?? (w <= x.endWeek ? 0 : '');
@@ -240,25 +253,23 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
                   <td className="cell wcol">
                     <CommitInput type="number" value={insLoss(l)} onCommit={(s) => setIns(l, Number(s) || 0)} aria-label={`${lotLabel(l)} 보험처리 차감`} />
                   </td>
-                  <td className="r num font-semibold">{n0(x.loss)}</td>
-                  <td className={`r num ${x.lossRate > 0.05 ? 'warn' : ''}`}>{pct(x.lossRate)}</td>
-                  <td className="r num">{n0(x.stock)}</td>
+                  <td className="num"><b>{n0(x.loss)}</b><div className={`sub ${x.lossRate > 0.05 ? 'warn' : ''}`}>{pct(x.lossRate)}</div></td>
+                  <td className="num">{n0(x.stock)}</td>
                   <SettleCell l={l} />
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={weeksN + 11} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
+            {!rows.length && <tr><td colSpan={weeksN + 9} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
               <tr>
-                <td className="sticky-col">합계 {rows.length}개</td><td /><td /><td /><td />
-                <td className="r num">{n0(tot.net)}</td>
-                {weeks.map((w) => <td key={w} className="r num wcol">{n0(colSum(w))}</td>)}
-                <td className="r num wcol">{n0(rows.reduce((s, r) => s + insLoss(r.l), 0))}</td>
-                <td className="r num">{n0(tot.loss)}</td>
-                <td className="r num">{pct(tot.net ? tot.loss / tot.net : 0)}</td>
-                <td className="r num">{n0(tot.stock)}</td>
+                <td>합계</td><td /><td /><td />
+                <td className="num">{n0(tot.net)}</td>
+                {weeks.map((w) => <td key={w} className="num wcol">{n0(colSum(w))}</td>)}
+                <td className="num">{n0(rows.reduce((s, r) => s + insLoss(r.l), 0))}</td>
+                <td className="num">{n0(tot.loss)}<div className="sub">{pct(tot.net ? tot.loss / tot.net : 0)}</div></td>
+                <td className="num">{n0(tot.stock)}</td>
                 <td />
               </tr>
             </tfoot>
@@ -279,13 +290,13 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
   return (
     <div className="card p-0">
       <div className="scroll">
-        <table className="tbl tbl-wide">
+        <table className="tbl summary fit">
           <thead>
             <tr>
-              <th className="sticky-col">농가</th><th>그룹명</th><th>동</th><th>전입일</th><th className="r">일령</th><th>자돈</th>
+              <th className="c-farm">농가</th><th className="c-grp">그룹명</th><th className="c-barn">동</th><th>전입일</th><th>일령</th><th>자돈</th>
               <th className="r">실정산</th><th className="r">평체</th><th className="r">손실</th><th className="r">손실율</th>
-              <th className="r">출하</th><th className="r">현재고</th><th className="r">육성율</th><th>첫출하 예상</th>
-              <th className="r">출하예상</th><th>다음 출하</th><th>사육비 정산</th>
+              <th className="r">출하</th><th className="r">현재고</th><th className="r">육성율</th><th>첫출하<br />예상</th>
+              <th className="r">출하예상</th><th className="c-next">다음 출하</th><th className="c-settle">사육비<br />정산</th>
             </tr>
           </thead>
           <tbody>
@@ -315,7 +326,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
           {rows.length > 0 && (
             <tfoot>
               <tr>
-                <td className="sticky-col">합계 {rows.length}개</td><td colSpan={5} />
+                <td>합계</td><td colSpan={5} />
                 <td className="r num">{n0(tot.net)}</td><td />
                 <td className="r num">{n0(tot.loss)}</td>
                 <td className="r num">{pct(tot.net ? tot.loss / tot.net : 0)}</td>

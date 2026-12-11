@@ -176,3 +176,31 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .tbl td.pcell.has { background: var(--green-soft); }
 .tbl td.pcell b { display: block; font-size: 14px; color: var(--green); font-variant-numeric: tabular-nums; }
 .tbl td.pcell span { display: block; font-size: 10px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
+
+/* 사육현황: 가로 스크롤 없이 한 화면 */
+.tbl.fit { table-layout: fixed; width: 100%; min-width: 900px; font-size: 13px; }
+.tbl.fit th { font-size: 12px; line-height: 1.25; padding: 6px 2px; white-space: normal; }
+.tbl.fit td { padding: 4px 2px; overflow: hidden; text-overflow: ellipsis; }
+.tbl.fit .sticky-col { position: static; min-width: 0; }
+.tbl.fit .sub { font-size: 11px; color: var(--muted); }
+.tbl.fit .sub.warn { color: inherit; }
+.tbl.fit td.farmcell { min-width: 0; white-space: normal; word-break: keep-all; }
+.tbl.fit .farm-surv { padding: 1px 5px; font-size: 11px; }
+.tbl.fit .c-farm { width: 82px; }
+.tbl.fit .c-grp { width: 62px; }
+.tbl.fit .c-barn { width: 56px; }
+.tbl.fit .c-date { width: 60px; }
+.tbl.fit .c-num { width: 46px; }
+.tbl.fit .c-num2 { width: 50px; }
+.tbl.fit .c-ins { width: 40px; }
+.tbl.fit .c-settle { width: 84px; }
+.tbl.fit .c-next { width: 92px; }
+.tbl.fit td .link { white-space: nowrap; }
+.lossgrid.fit th.wcol { padding-inline: 0; }
+.lossgrid.fit .cell { padding: 3px 1px; }
+.lossgrid.fit .cell .inp { width: 100%; min-width: 0; min-height: 32px; padding: 2px 0; font-size: 13px; }
+.lossgrid.fit .refwk { padding: 0 5px; font-size: 11px; }
+.tbl.fit td.settle { padding: 3px 2px; }
+.tbl.fit .settle label { gap: 3px; }
+.tbl.fit .month-inp { width: 52px; min-height: 30px; padding: 2px; font-size: 12px; text-align: center; }
+.summary.fit td { white-space: normal; word-break: keep-all; }
