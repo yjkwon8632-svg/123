@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { derive, n0, newId } from '../lib/calc';
-import { addDays, md, today, weekStart } from '../lib/date';
-import { DAYS, weekName, weekRange } from '../lib/week';
-import { SHIP_VENDORS } from '../types';
+import { addDays, today, weekStart } from '../lib/date';
+import { weekName, weekRange } from '../lib/week';
 import type { MoveRow, ShipRow, ShipWeek } from '../types';
-import { Card, CommitInput, ConfirmButton } from './ui';
+import { Card, CommitInput } from './ui';
 import { DriverSheet } from './DriverSheet';
+import { WeekSheet } from './WeekSheet';
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(/[^\d.-]/g, '')) || 0);
 const sumOf = (xs: { plan: number | null }[]) => xs.reduce((s, x) => s + (x.plan || 0), 0);
@@ -24,10 +24,10 @@ export function ConfirmPage() {
 
   const save = (fn: (w: ShipWeek) => Partial<ShipWeek>, msg?: string) => patchWeek(sun, fn, msg).catch(() => {});
   const setRow = (id: string, p: Partial<ShipRow>) => save((c) => ({ rows: c.rows.map((r) => (r.id === id ? { ...r, ...p } : r)) }));
-  const addRow = (date: string) => save((c) => ({ rows: [...c.rows, { id: newId('r'), date, farm: '', plan: null, conf: null, dest: '인천', vendor: '농가축산', note: '' }] }));
+  const addRow = (date: string, p: Partial<ShipRow> = {}) => save((c) => ({ rows: [...c.rows, { id: newId('r'), date, farm: '', plan: null, conf: null, dest: '인천', vendor: '농가축산', note: '', ...p }] }));
   const delRow = (id: string) => save((c) => ({ rows: c.rows.filter((r) => r.id !== id) }), '줄을 지웠습니다.');
   const setMove = (id: string, p: Partial<MoveRow>) => save((c) => ({ moves: c.moves.map((r) => (r.id === id ? { ...r, ...p } : r)) }));
-  const addMove = (date: string) => save((c) => ({ moves: [...c.moves, { id: newId('m'), date, source: '', plan: null, conf: null, farm: '', barn: '', note: '' }] }));
+  const addMove = (date: string, p: Partial<MoveRow> = {}) => save((c) => ({ moves: [...c.moves, { id: newId('m'), date, source: '', plan: null, conf: null, farm: '', barn: '', note: '', ...p }] }));
   const delMove = (id: string) => save((c) => ({ moves: c.moves.filter((r) => r.id !== id) }), '줄을 지웠습니다.');
 
   // 사육현황의 자동 출하 예정 중 이번 주 것 → 1차(상차 두수) 단위로 나눈 줄
@@ -98,103 +98,18 @@ export function ConfirmPage() {
         </span>
       </div>
 
-      <div className="confirm-grid">
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card title={`인천 출하 — 출하계 ${n0(planT)}두`} right={<span className="text-[13px] text-[var(--muted)]">막탕은 참고 칸에 적으면 빨갛게 보입니다</span>}>
-            <table className="tbl fit wplan">
-              <thead>
-                <tr>
-                  <th className="w-day">일자</th><th>농가</th><th className="w-n">두수</th><th className="w-dest">출하처</th><th className="w-ven">업체</th><th>참고</th><th className="w-x" />
-                </tr>
-              </thead>
-              {days.map((d, i) => {
-                const rs = wk.rows.filter((r) => r.date === d);
-                return (
-                  <tbody key={d} className={i === 0 || i === 6 ? 'weekend' : ''}>
-                    {rs.map((r, j) => (
-                      <tr key={r.id}>
-                        {j === 0 && <DayCell d={d} i={i} span={rs.length + 1} />}
-                        <td className="cell"><CommitInput value={r.farm} list="farm-list" onCommit={(v) => setRow(r.id, { farm: v.trim() })} aria-label="농가" /></td>
-                        <td className="cell"><CommitInput type="number" value={r.plan ?? ''} onCommit={(v) => setRow(r.id, { plan: num(v) })} aria-label="두수" /></td>
-                        <td className="cell"><CommitInput value={r.dest} onCommit={(v) => setRow(r.id, { dest: v.trim() })} aria-label="출하처" /></td>
-                        <td className="cell">
-                          <select className="inp" value={r.vendor} onChange={(e) => setRow(r.id, { vendor: e.target.value })} aria-label="업체">
-                            {[...new Set([...SHIP_VENDORS, r.vendor])].filter(Boolean).map((v) => <option key={v}>{v}</option>)}
-                          </select>
-                        </td>
-                        <td className="cell"><CommitInput value={r.note} onCommit={(v) => setRow(r.id, { note: v })} className={r.note.includes('막탕') ? 'note-hot' : ''} aria-label="참고" /></td>
-                        <td><ConfirmButton className="btn-xs" armedLabel="삭제?" onConfirm={() => delRow(r.id)}>×</ConfirmButton></td>
-                      </tr>
-                    ))}
-                    <tr className="addline">
-                      {!rs.length && <DayCell d={d} i={i} span={1} />}
-                      <td colSpan={6} className="text-left">
-                        <button className="link text-[13px]" onClick={() => addRow(d)}>+ 줄 추가</button>
-                        {rs.length > 0 && <span className="daysum">합계 {n0(sumOf(rs))}두</span>}
-                      </td>
-                    </tr>
-                  </tbody>
-                );
-              })}
-              <tfoot>
-                <tr><td colSpan={2}>출하계</td><td className="num">{n0(planT)}</td><td colSpan={4} /></tr>
-              </tfoot>
-            </table>
-            <datalist id="farm-list">{farms.map((f) => <option key={f} value={f} />)}</datalist>
-          </Card>
+      <WeekSheet days={days} rows={wk.rows} moves={wk.moves} truck={params.truckSize || 60}
+        setRow={setRow} addRow={addRow} delRow={delRow} setMove={setMove} addMove={addMove} delMove={delMove} />
+      <datalist id="farm-list">{farms.map((f) => <option key={f} value={f} />)}</datalist>
+      <datalist id="source-list">{sources.map((f) => <option key={f} value={f} />)}</datalist>
 
-          <Card title={`분양 — ${n0(sumOf(wk.moves))}두`} right={<span className="text-[13px] text-[var(--muted)]">자돈농장 → 비육농장</span>}>
-            <table className="tbl fit wplan">
-              <thead>
-                <tr><th className="w-day">일자</th><th>자돈농장</th><th className="w-n">두수</th><th>비육농장</th><th className="w-ven">동(기타)</th><th>참고</th><th className="w-x" /></tr>
-              </thead>
-              {days.map((d, i) => {
-                const rs = wk.moves.filter((r) => r.date === d);
-                return (
-                  <tbody key={d} className={i === 0 || i === 6 ? 'weekend' : ''}>
-                    {rs.map((r, j) => (
-                      <tr key={r.id}>
-                        {j === 0 && <DayCell d={d} i={i} span={rs.length + 1} />}
-                        <td className="cell"><CommitInput value={r.source} list="source-list" onCommit={(v) => setMove(r.id, { source: v.trim() })} aria-label="자돈농장" /></td>
-                        <td className="cell"><CommitInput type="number" value={r.plan ?? ''} onCommit={(v) => setMove(r.id, { plan: num(v) })} aria-label="두수" /></td>
-                        <td className="cell"><CommitInput value={r.farm} list="farm-list" onCommit={(v) => setMove(r.id, { farm: v.trim() })} aria-label="비육농장" /></td>
-                        <td className="cell"><CommitInput value={r.barn} onCommit={(v) => setMove(r.id, { barn: v.trim() })} aria-label="동" /></td>
-                        <td className="cell"><CommitInput value={r.note} onCommit={(v) => setMove(r.id, { note: v })} aria-label="참고" /></td>
-                        <td><ConfirmButton className="btn-xs" armedLabel="삭제?" onConfirm={() => delMove(r.id)}>×</ConfirmButton></td>
-                      </tr>
-                    ))}
-                    <tr className="addline">
-                      {!rs.length && <DayCell d={d} i={i} span={1} />}
-                      <td colSpan={6} className="text-left">
-                        <button className="link text-[13px]" onClick={() => addMove(d)}>+ 줄 추가</button>
-                        {rs.length > 0 && <span className="daysum">합계 {n0(sumOf(rs))}두</span>}
-                      </td>
-                    </tr>
-                  </tbody>
-                );
-              })}
-            </table>
-            <datalist id="source-list">{sources.map((f) => <option key={f} value={f} />)}</datalist>
-          </Card>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className="confirm-side">
           <TeamSummary wk={wk} save={save} label={name.label} confT={planT} />
           <FarmSummary rows={wk.rows} truck={params.truckSize || 60} />
           <MonthSummary weeks={weeks} sun={sun} />
-        </div>
       </div>
       {driver && <DriverSheet wk={wk} label={name.label} onClose={() => setDriver(false)} />}
     </div>
-  );
-}
-
-function DayCell({ d, i, span }: { d: string; i: number; span: number }) {
-  return (
-    <td rowSpan={span} className="daycell">
-      <b>{DAYS[i]}</b>
-      <div className="text-[12px] text-[var(--muted)]">{md(d)}</div>
-    </td>
   );
 }
 
