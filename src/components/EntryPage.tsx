@@ -64,7 +64,7 @@ export function EntryPage({ openLot }: { openLot: (id: string) => void }) {
             <Field label="날짜"><input type="date" className="inp" value={loss.date} onChange={(e) => setLoss({ ...loss, date: e.target.value })} /></Field>
             <Field label="구분">
               <select className="inp" value={loss.kind} onChange={(e) => setLoss({ ...loss, kind: e.target.value as LossKind })}>
-                {LOSS_KINDS.map((k) => <option key={k}>{k}</option>)}
+                {LOSS_KINDS.filter((k) => k !== '보험차감').map((k) => <option key={k}>{k}</option>)}
               </select>
             </Field>
             <Field label="두수"><input className="inp" inputMode="numeric" required value={loss.count} onChange={(e) => setLoss({ ...loss, count: e.target.value })} /></Field>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { derive, insLoss, insLossPatch, lotLabel, monthLabel, n0, n1, nextShipLabel, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
+import { derive, lotLabel, monthLabel, n0, n1, nextShipLabel, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
 import type { Derived } from '../lib/calc';
 import { isDate, md, today, weekNo, weekSat, weekSun, ymd } from '../lib/date';
 import type { LotRec } from '../types';
@@ -196,8 +196,6 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
 
   const setWeek = (l: LotRec, w: number, count: number) =>
     patchLot(l.id, (cur) => weekLossPatch(cur, w, count), `${lotLabel(l)} ${w}주차 폐사 ${count}두 저장`).catch(() => {});
-  const setIns = (l: LotRec, count: number) =>
-    patchLot(l.id, (cur) => insLossPatch(cur, count, now), `${lotLabel(l)} 보험처리 차감 ${count}두 저장`).catch(() => {});
 
   const colSum = (w: number) => maps.reduce((s, m) => s + (m.get(w) || 0), 0);
   const tot = rows.reduce((a, { x }) => ({ net: a.net + x.net, loss: a.loss + x.loss, stock: a.stock + x.stock }), { net: 0, loss: 0, stock: 0 });
@@ -214,7 +212,6 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
               <th className="c-date">전입일<br />일령</th>
               <th className="c-num">실정산</th>
               {weeks.map((w) => <th key={w} className="wcol">{w}주</th>)}
-              <th className="c-ins">보험<br />차감</th>
               <th className="c-num2">누계<br />손실율</th>
               <th className="c-num">현재고</th>
               <th className="c-settle">사육비<br />정산</th>
@@ -250,16 +247,13 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
                       </td>
                     );
                   })}
-                  <td className="cell wcol">
-                    <CommitInput type="number" value={insLoss(l)} onCommit={(s) => setIns(l, Number(s) || 0)} aria-label={`${lotLabel(l)} 보험처리 차감`} />
-                  </td>
                   <td className="num"><b>{n0(x.loss)}</b><div className={`sub ${x.lossRate > 0.05 ? 'warn' : ''}`}>{pct(x.lossRate)}</div></td>
                   <td className="num">{n0(x.stock)}</td>
                   <SettleCell l={l} />
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={weeksN + 9} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
+            {!rows.length && <tr><td colSpan={weeksN + 8} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
@@ -267,7 +261,6 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
                 <td>합계</td><td /><td /><td />
                 <td className="num">{n0(tot.net)}</td>
                 {weeks.map((w) => <td key={w} className="num wcol">{n0(colSum(w))}</td>)}
-                <td className="num">{n0(rows.reduce((s, r) => s + insLoss(r.l), 0))}</td>
                 <td className="num">{n0(tot.loss)}<div className="sub">{pct(tot.net ? tot.loss / tot.net : 0)}</div></td>
                 <td className="num">{n0(tot.stock)}</td>
                 <td />

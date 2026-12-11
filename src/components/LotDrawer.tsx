@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from '../lib/store';
-import { derive, insLoss, insLossPatch, lotLabel, monthLabel, n0, n1, newId, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
+import { derive, lotLabel, monthLabel, n0, n1, newId, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
 import { isDate, md, today, weekSat, weekSun, weekday, ymd } from '../lib/date';
 import { SHIP_TYPES } from '../types';
 import type { Lot, LotRec, ShipType } from '../types';
@@ -114,13 +114,10 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
 function LossSection({ lot, week, endWeek, net, loss }: { lot: LotRec; week: number; endWeek: number; net: number; loss: number }) {
   const { patchLot } = useStore();
   const byWeek = weekLossMap(lot);
-  const ins = insLoss(lot);
   const maxW = Math.max(20, Math.min(endWeek, 40), ...byWeek.keys());
 
   const setWeek = (w: number, count: number) =>
     patchLot(lot.id, (cur) => weekLossPatch(cur, w, count), `${w}주차 손실 ${count}두 저장`).catch(() => {});
-  const setIns = (count: number) =>
-    patchLot(lot.id, (cur) => insLossPatch(cur, count, today()), '보험처리 차감 저장').catch(() => {});
 
   return (
     <section>
@@ -132,10 +129,6 @@ function LossSection({ lot, week, endWeek, net, loss }: { lot: LotRec; week: num
             <CommitInput type="number" value={byWeek.get(w) ?? (w <= endWeek ? 0 : '')} disabled={!!week && w > week} onCommit={(v) => setWeek(w, num(v))} className="wk-inp" />
           </label>
         ))}
-        <label className="wk col-span-2">
-          <span>보험처리 차감</span>
-          <CommitInput type="number" value={ins} onCommit={(v) => setIns(num(v))} className="wk-inp" />
-        </label>
       </div>
     </section>
   );
