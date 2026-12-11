@@ -107,10 +107,17 @@ function FarmCell({ rows, i }: { rows: Row[]; i: number }) {
   if (!r.span) return null;
   const group = rows.slice(i, i + r.span);
   const stock = group.reduce((s, g) => s + Math.max(0, g.x.stock), 0);
+  // 현 재고 기준 육성율 = (출하 + 현재고) / 실정산. 재고가 남은 로트 기준(없으면 묶인 로트 전체)
+  const base = stock ? group.filter((g) => g.x.stock > 0) : group;
+  const net = base.reduce((s, g) => s + g.x.net, 0);
+  const alive = base.reduce((s, g) => s + g.x.ship + Math.max(0, g.x.stock), 0);
   return (
     <td rowSpan={r.span} className="farmcell sticky-col" onClick={(e) => e.stopPropagation()}>
       <div className="font-bold">{r.l.farm}</div>
       <div className="text-[12px] text-[var(--muted)]">{r.span}개 로트{stock ? ` · 재고 ${n0(stock)}` : ''}</div>
+      {net > 0 && (
+        <div className="farm-surv" title="(출하 + 현재고) ÷ 실정산">육성율 {pct(alive / net)}</div>
+      )}
     </td>
   );
 }

@@ -143,6 +143,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .tbl td .link, .tbl td button.link { text-align: center !important; }
 .tbl .cell .inp { text-align: center; margin-inline: auto; display: block; }
 .tbl td.farmcell { vertical-align: middle; }
+.farm-surv { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--bg-2, rgba(0,0,0,.05)); font-variant-numeric: tabular-nums; }
 
 /* 입력 기준 주차: 초록 */
 :root { --green: #1d8a57; --green-soft: light-dark(#cdf3dc, #123d28); }
