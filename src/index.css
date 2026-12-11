@@ -214,3 +214,14 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .vaxchip { border-radius: 999px; padding: 2px 10px; font-size: 13px; background: var(--soft); border: 1px solid var(--line); }
 .vaxchip.done { background: var(--green-soft); color: var(--green); border-color: transparent; font-weight: 600; }
 .vaxchip.late { background: light-dark(#fff1d6, #3d2e10); color: light-dark(#9a5b00, #f0b54d); border-color: transparent; font-weight: 600; }
+/* 개요: 접종 예정 */
+.vax-alert { margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #d64541; color: #fff; font-size: 13px; font-weight: 700; vertical-align: 2px; }
+.vaxcol { min-width: 0; }
+.vaxrow { display: flex; width: 100%; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; font-size: 13px; text-align: left; background: var(--soft); border: 1px solid transparent; }
+.vaxrow:hover { border-color: var(--line); }
+.vaxrow .vaxtag { min-width: 58px; text-align: center; padding: 1px 6px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--bg); color: var(--muted); }
+.vaxrow.late { background: light-dark(#fde8e7, #3a1614); }
+.vaxrow.late .vaxtag { background: #d64541; color: #fff; }
+.vaxrow.week { background: var(--green-soft); }
+.vaxrow.week .vaxtag { background: var(--green); color: #fff; }
+.vaxrow.nodate .vaxtag { background: transparent; }

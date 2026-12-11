@@ -53,3 +53,22 @@ export function weekVax(lots: { l: LotRec; active: boolean }[], key: keyof Vacci
     .filter((r) => r.due <= we)
     .sort((a, b) => a.due.localeCompare(b.due));
 }
+
+export type VaxStatus = 'late' | 'week' | 'later' | 'nodate';
+
+/** 사육 중인 로트 중 아직 기록(날짜 또는 x)이 없는 접종. 지남 → 이번 주 → 이후 → 일정 없음 순 */
+export function pendingVax(lots: { l: LotRec; active: boolean }[], key: keyof Vaccines, now: string) {
+  const v = VAX.find((x) => x.key === key)!;
+  const ws = weekStart(now);
+  const order: Record<VaxStatus, number> = { late: 0, week: 1, later: 2, nodate: 3 };
+  return lots
+    .filter((r) => r.active && !r.l.vaccines[key])
+    .map(({ l }) => {
+      const due = v.due(l.inDate);
+      const deadline = due && key === 'apx' ? weekSat(l.inDate, 2) : due; // APX 는 2주차 토요일까지
+      const status: VaxStatus = !due || !deadline ? 'nodate' : deadline < now ? 'late' : weekStart(due) <= ws ? 'week' : 'later';
+      const days = deadline ? Math.round((new Date(now).getTime() - new Date(deadline).getTime()) / 86400000) : 0;
+      return { l, due, deadline, status, days };
+    })
+    .sort((a, b) => order[a.status] - order[b.status] || (a.due || a.l.inDate).localeCompare(b.due || b.l.inDate));
+}

@@ -3,8 +3,7 @@ import { useStore } from '../lib/store';
 import { derive, lotLabel, n0, nextShipLabel, pct } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
 import { BarList, Card, Kpi } from './ui';
-import { VAX, weekVax } from '../lib/vax';
-import type { Vaccines } from '../types';
+import { VAX, dueLabel, pendingVax, type VaxStatus } from '../lib/vax';
 
 export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (v: string) => void }) {
   const { lots, params } = useStore();
@@ -122,50 +121,42 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
   );
 }
 
-/** 이번 주(일~토) 구제역·구충 예정 농장. 지난주까지 예정인데 기록이 없으면 '지남' */
+/** 접종 예정: 사육 중인 로트에서 아직 기록이 없는 칸. 지난 것은 빨간색 */
 function VaxWeek({ rows, now, openLot }: { rows: { l: import('../types').LotRec; x: { active: boolean } }[]; now: string; openLot: (id: string) => void }) {
   const ws = weekStart(now);
   const lots = rows.map((r) => ({ l: r.l, active: r.x.active }));
-  const keys: (keyof Vaccines)[] = ['fmd', 'deworm'];
+  const lists = VAX.map((v) => ({ v, list: pendingVax(lots, v.key, now) }));
+  const lateTotal = lists.reduce((s, { list }) => s + list.filter((r) => r.status === 'late').length, 0);
+  const label: Record<VaxStatus, string> = { late: '지남', week: '이번 주', later: '예정', nodate: '미입력' };
   return (
-    <Card title={`이번 주 접종 예정 (${md(ws)}~${md(addDays(ws, 6))})`} right={<span className="text-[13px] text-[var(--muted)]">접종일은 사육현황 → 현황 요약에서 입력</span>}>
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        {keys.map((k) => {
-          const v = VAX.find((x) => x.key === k)!;
-          const all = weekVax(lots, k, now);
-          const list = all.filter((r) => r.dueWeek && !r.done); // 완료(날짜 또는 x)는 숨김
-          const late = all.filter((r) => r.late);
-          const farms = [...new Set(list.map((r) => r.l.farm))];
-          return (
-            <div key={k}>
-              <h3 className="mb-2 flex items-baseline gap-2 text-[15px] font-bold">
-                {v.label} <span className="text-[13px] font-normal text-[var(--muted)]">{v.rule} · 남은 {farms.length}개 농장</span>
-              </h3>
-              {farms.length ? (
-                <ul className="divide-y divide-[var(--line)] rounded-lg border border-[var(--line)]">
-                  {farms.map((f) => (
-                    <li key={f} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-                      <span className="min-w-20 font-semibold">{f}</span>
-                      {list.filter((r) => r.l.farm === f).map((r) => (
-                        <button key={r.l.id} className={`vaxchip ${r.done ? 'done' : r.late ? 'late' : ''}`} onClick={() => openLot(r.l.id)}
-                          title={r.done ? `접종 ${r.done}` : r.late ? '예정일이 지났는데 기록이 없습니다' : '예정'}>
-                          {r.l.barn ? `${r.l.barn}동 ` : ''}{md(r.due)}({weekday(r.due)}) {r.done ? '완료' : r.late ? '지남' : '예정'}
-                        </button>
-                      ))}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-[var(--muted)]">이번 주 남은 예정 농장이 없습니다.</p>
-              )}
-              {late.length > 0 && (
-                <p className="mt-2 text-[13px] text-[var(--muted)]" title={late.map((r) => `${r.l.farm} ${r.l.barn} ${md(r.due)}`).join('\n')}>
-                  지난 3주 예정 중 접종일 기록 없음 <b className="text-[var(--ink)]">{late.length}건</b> (마우스를 올리면 목록)
-                </p>
-              )}
-            </div>
-          );
-        })}
+    <Card
+      title={<span>접종 예정 {lateTotal > 0 && <span className="vax-alert">날짜 지남 {lateTotal}건</span>}</span>}
+      right={<span className="text-[13px] text-[var(--muted)]">이번 주 {md(ws)}~{md(addDays(ws, 6))} · 날짜나 x를 넣으면 목록에서 빠집니다</span>}
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {lists.map(({ v, list }) => (
+          <div key={v.key} className="vaxcol">
+            <h3 className="mb-2 flex items-baseline justify-between gap-2 text-[15px] font-bold">
+              <span>{v.label} <span className="text-[12px] font-normal text-[var(--muted)]">{v.rule || '일정 없음'}</span></span>
+              <span className="text-[12px] font-normal text-[var(--muted)]">{list.length}건</span>
+            </h3>
+            {list.length ? (
+              <ul className="flex max-h-[420px] flex-col gap-1 overflow-y-auto pr-1">
+                {list.map((r) => (
+                  <li key={r.l.id}>
+                    <button className={`vaxrow ${r.status}`} onClick={() => openLot(r.l.id)} title={`${r.l.farm} ${r.l.barn} · 전입 ${ymd(r.l.inDate)}${r.due ? ` · 예정 ${dueLabel(v.key, r.l.inDate)}` : ''}`}>
+                      <span className="font-semibold">{lotLabel(r.l)}</span>
+                      <span className="ml-auto num">{r.due ? `${md(r.due)}(${weekday(r.due)})` : `전입 ${md(r.l.inDate)}`}</span>
+                      <span className="vaxtag">{r.status === 'late' ? `${r.days}일 지남` : r.status === 'later' ? `D-${-r.days}` : label[r.status]}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-[var(--muted)]">모두 완료</p>
+            )}
+          </div>
+        ))}
       </div>
     </Card>
   );
