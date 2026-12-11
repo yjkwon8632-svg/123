@@ -7,6 +7,7 @@ import { SHIP_VENDORS } from '../types';
 import type { MoveRow, ShipRow, ShipWeek } from '../types';
 import { Card, CommitInput, ConfirmButton } from './ui';
 import { DriverSheet } from './DriverSheet';
+import { RawReport } from './RawReport';
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(/[^\d.-]/g, '')) || 0);
 const sumOf = (xs: { plan: number | null }[]) => xs.reduce((s, x) => s + (x.plan || 0), 0);
@@ -179,11 +180,10 @@ export function ConfirmPage() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <TeamSummary wk={wk} save={save} label={name.label} confT={planT} />
           <FarmSummary rows={wk.rows} truck={params.truckSize || 60} />
-          <MonthSummary weeks={weeks} sun={sun} />
         </div>
       </div>
+      <RawReport sun={sun} />
       {driver && <DriverSheet wk={wk} label={name.label} onClose={() => setDriver(false)} />}
     </div>
   );
@@ -195,31 +195,6 @@ function DayCell({ d, i, span }: { d: string; i: number; span: number }) {
       <b>{DAYS[i]}</b>
       <div className="text-[12px] text-[var(--muted)]">{md(d)}</div>
     </td>
-  );
-}
-
-/** 1팀 경기북부(외): 원료돈 · 요청 · 확정 (엑셀 오른쪽 요약표) */
-function TeamSummary({ wk, save, label, confT }: { wk: ShipWeek; save: (fn: (w: ShipWeek) => Partial<ShipWeek>, msg?: string) => void; label: string; confT: number }) {
-  const conf = wk.confirmed ?? null;
-  const diff = (a: number | null, b: number | null) => (a == null || b == null ? '' : a - b);
-  const cell = (k: 'raw' | 'request' | 'confirmed', ph = '') => (
-    <td className="cell"><CommitInput type="number" value={wk[k] ?? ''} placeholder={ph} onCommit={(v) => save(() => ({ [k]: num(v) }))} aria-label={k} /></td>
-  );
-  const show = (v: number | '') => (v === '' ? '' : <span className={v < 0 ? 'neg' : ''}>{v < 0 ? `(${n0(-v)})` : n0(v)}</span>);
-  return (
-    <Card title={`1팀 경기북부(외) · ${label}`}>
-      <table className="tbl fit teamsum">
-        <thead><tr><th>원료돈</th><th>요청</th><th>확정</th><th>요청대비</th><th>원료돈대비</th></tr></thead>
-        <tbody>
-          <tr>
-            {cell('raw')}{cell('request')}{cell('confirmed', confT ? String(confT) : '')}
-            <td className="num">{show(diff(conf, wk.request))}</td>
-            <td className="num">{show(diff(conf, wk.raw))}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p className="mt-2 text-[12px] text-[var(--muted)]">원료돈·요청·확정은 직접 입력합니다. 확정 칸이 비어 있으면 인천 출하 합계({n0(confT)}두)가 흐리게 보입니다. 괄호는 모자람.</p>
-    </Card>
   );
 }
 
@@ -249,44 +224,6 @@ function FarmSummary({ rows, truck }: { rows: ShipRow[]; truck: number }) {
           </tfoot>
         </table>
       ) : <p className="text-sm text-[var(--muted)]">아직 출하가 없습니다.</p>}
-    </Card>
-  );
-}
-
-/** 월 종합: 같은 달(일요일 기준) 주차별 원료돈 · 요청 · 확정 + 인천 출하 · 분양 */
-function MonthSummary({ weeks, sun }: { weeks: Record<string, ShipWeek>; sun: string }) {
-  const { ym, month } = weekName(sun);
-  const list = Object.values(weeks).filter((w) => w.week.slice(0, 7) === ym).sort((a, b) => a.week.localeCompare(b.week));
-  const t = list.reduce(
-    (a, w) => ({ raw: a.raw + (w.raw || 0), req: a.req + (w.request || 0), conf: a.conf + (w.confirmed || 0), ship: a.ship + sumOf(w.rows), move: a.move + sumOf(w.moves) }),
-    { raw: 0, req: 0, conf: 0, ship: 0, move: 0 },
-  );
-  return (
-    <Card title={`${month}월 종합`}>
-      {list.length ? (
-        <table className="tbl fit teamsum">
-          <thead><tr><th>주차</th><th>원료돈</th><th>요청</th><th>확정</th><th>원료돈<br />대비</th><th>인천<br />출하</th><th>분양</th></tr></thead>
-          <tbody>
-            {list.map((w) => (
-              <tr key={w.week} className={w.week === sun ? 'cur' : ''}>
-                <td>{weekName(w.week).n}주{w.done ? ' ✓' : ''}</td>
-                <td className="num">{w.raw != null ? n0(w.raw) : ''}</td>
-                <td className="num">{w.request != null ? n0(w.request) : ''}</td>
-                <td className="num">{w.confirmed != null ? n0(w.confirmed) : ''}</td>
-                <td className="num">{w.raw != null && w.confirmed != null ? n0(w.confirmed - w.raw) : ''}</td>
-                <td className="num">{n0(sumOf(w.rows))}</td>
-                <td className="num">{n0(sumOf(w.moves))}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td>누계</td><td className="num">{n0(t.raw)}</td><td className="num">{n0(t.req)}</td><td className="num">{n0(t.conf)}</td>
-              <td className="num">{n0(t.conf - t.raw)}</td><td className="num">{n0(t.ship)}</td><td className="num">{n0(t.move)}</td>
-            </tr>
-          </tfoot>
-        </table>
-      ) : <p className="text-sm text-[var(--muted)]">이 달에 입력한 주가 없습니다.</p>}
     </Card>
   );
 }
