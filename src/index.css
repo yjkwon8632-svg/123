@@ -306,3 +306,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .rawrep td.neg { color: #d62d20; font-weight: 700; }
 .btn-kakao { background: #fee500; color: #191919; border: 1px solid #e5cf00; font-weight: 700; }
 .btn-kakao:hover { background: #fada0a; }
+.sheet-img img { cursor: zoom-in; }
+.bigimg { position: fixed; inset: 0; z-index: 80; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px; cursor: zoom-out; }
+.bigimg img { max-width: 100%; max-height: calc(100% - 28px); object-fit: contain; background: #fff; }
+.bigimg span { margin-top: 6px; font-size: 12px; color: #bbb; }

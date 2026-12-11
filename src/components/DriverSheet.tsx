@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { SHARE_FAIL, shareImage } from '../lib/share';
+import { SEND_MSG, saveImage, sendImage } from '../lib/share';
 import { addDays, md } from '../lib/date';
 import { DAYS } from '../lib/week';
 import type { ShipRow, ShipWeek } from '../types';
@@ -223,9 +223,22 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
   }, [onClose]);
 
   const share = async () => {
-    const res = await shareImage(canvas!, file, `경기북부 출하 ${label}`);
-    if (res === 'no') notify(SHARE_FAIL, 'err');
+    const res = await sendImage(canvas!, file, `경기북부 출하 ${label}`);
+    if (SEND_MSG[res]) notify(SEND_MSG[res], res === 'saved' ? 'ok' : 'err');
   };
+  const save = async () => {
+    const res = await saveImage(canvas!, file);
+    if (res === 'no') {
+      // claude.ai 밖(개발 화면 등): 브라우저 내려받기
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file;
+      a.click();
+      return;
+    }
+    if (SEND_MSG[res]) notify(SEND_MSG[res], res === 'saved' ? 'ok' : 'err');
+  };
+  const [big, setBig] = useState(false);
   const copyImage = async () => {
     try {
       const blob = await new Promise<Blob>((ok, no) => canvas!.toBlob((b) => (b ? ok(b) : no()), 'image/png'));
@@ -243,17 +256,23 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-bar">
           <b className="mr-auto">기사님용 출하표</b>
-          <a className={`btn btn-dark btn-sm ${url ? '' : 'pointer-events-none opacity-50'}`} href={url || undefined} download={file}>이미지 저장</a>
+          <button className="btn btn-dark btn-sm" onClick={save} disabled={!canvas}>이미지 저장</button>
           <button className="btn btn-kakao btn-sm" onClick={share} disabled={!canvas}>카톡으로 보내기</button>
           <button className="btn btn-line btn-sm" onClick={copyImage} disabled={!canvas}>이미지 복사</button>
           <button className="btn btn-line btn-sm" onClick={copy}>글로 복사</button>
           <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="닫기">닫기</button>
         </div>
-        <p className="px-4 pb-2 text-[12px] text-[var(--muted)]">휴대폰·태블릿: 「카톡으로 보내기」를 누르고 카카오톡을 고르세요. 안 되면 아래 그림을 길게 눌러 공유하세요. 60두가 아닌 두수와 &lsquo;막탕&rsquo;은 빨간 글씨로 나옵니다.</p>
+        <p className="px-4 pb-2 text-[12px] text-[var(--muted)]">휴대폰·태블릿: 「카톡으로 보내기」를 누르고 카카오톡을 고르세요. 안 되면 「이미지 저장」, 그래도 안 되면 그림을 눌러 크게 띄운 뒤 화면 캡처하세요. 60두가 아닌 두수와 &lsquo;막탕&rsquo;은 빨간 글씨로 나옵니다.</p>
         <div className="sheet-img">
-          {days.length ? (url ? <img src={url} alt={asText(days, label)} /> : <p className="p-10 text-center">만드는 중…</p>) : <p className="p-10 text-center">이 주에 출하가 없습니다.</p>}
+          {days.length ? (url ? <img src={url} onClick={() => setBig(true)} title="눌러서 크게 보기" alt={asText(days, label)} /> : <p className="p-10 text-center">만드는 중…</p>) : <p className="p-10 text-center">이 주에 출하가 없습니다.</p>}
         </div>
       </div>
+      {big && url && (
+        <div className="bigimg" onClick={(e) => { e.stopPropagation(); setBig(false); }} role="button" aria-label="닫기">
+          <img src={url} alt="" />
+          <span>화면 캡처 후 카톡으로 보내세요 · 누르면 닫힘</span>
+        </div>
+      )}
     </div>
   );
 }
