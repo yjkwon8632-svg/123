@@ -130,7 +130,7 @@ function NewLotCard({ onCreated }: { onCreated: (id: string) => void }) {
       settleMonth: '', endDate: '', groupName: f.groupName.trim(), inDate: f.inDate, farm: f.farm.trim(), barn: f.barn.trim(),
       vaccines: { fmd: '', apx: '', prrs: '', deworm: '' }, source: f.source.trim(),
       headIn: num(f.headIn), claim: num(f.claim), inWeight: num(f.inWeight), inAge: f.inAge ? num(f.inAge) : null,
-      closed: false, closedAge: null, adjDays: 0, summerShip: '', memo: '', losses: [], ships: [], plans: [], updatedAt: '', updatedBy: '',
+      closed: false, closedAge: null, settled: false, adjDays: 0, summerShip: '', memo: '', losses: [], ships: [], plans: [], updatedAt: '', updatedBy: '',
     };
     // 같은 농가의 마지막 로트 바로 뒤에 정렬되도록
     const sameFarm = lots.filter((l) => l.farm === lot.farm);

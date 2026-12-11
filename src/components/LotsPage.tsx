@@ -1,44 +1,52 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { derive, insLoss, insLossPatch, lotLabel, n0, n1, pct, weekLossMap, weekLossPatch } from '../lib/calc';
+import { derive, insLoss, insLossPatch, lotLabel, monthLabel, n0, n1, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
 import type { Derived } from '../lib/calc';
-import { md, today, weekSat, weekSun, ymd } from '../lib/date';
+import { isDate, md, today, weekNo, weekSat, weekSun, ymd } from '../lib/date';
 import type { LotRec } from '../types';
 import { Chip, CommitInput } from './ui';
 
-type Filter = 'active' | 'all' | 'closed';
+type Filter = 'open' | 'settled' | 'all';
 type Mode = 'loss' | 'summary';
 const MK = 'gb-dashboard.lots-mode';
 
 export function LotsPage({ openLot }: { openLot: (id: string) => void }) {
   const { lots, params } = useStore();
-  const [filter, setFilter] = useState<Filter>('active');
+  const [filter, setFilter] = useState<Filter>('open');
+  const [month, setMonth] = useState('');
   const [mode, setModeState] = useState<Mode>(() => { try { return (localStorage.getItem(MK) as Mode) || 'loss'; } catch { return 'loss'; } });
   const setMode = (m: Mode) => { setModeState(m); try { localStorage.setItem(MK, m); } catch { /* 무시 */ } };
   const [farm, setFarm] = useState('');
   const [q, setQ] = useState('');
   const now = today();
+  const [refDate, setRefDate] = useState(now);
+  const ref = isDate(refDate) ? refDate : now;
 
   const farms = useMemo(() => [...new Set(lots.map((l) => l.farm))], [lots]);
+  const months = useMemo(() => [...new Set(lots.map((l) => l.settleMonth).filter((m) => /^\d{4}-\d{2}$/.test(m)))].sort().reverse(), [lots]);
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     const list = lots
       .map((l) => ({ l, x: derive(l, params, now) }))
-      .filter(({ x }) => (filter === 'all' ? true : filter === 'active' ? x.active : !x.active))
+      .filter(({ x }) => (filter === 'all' ? true : filter === 'open' ? !x.settled : x.settled))
+      .filter(({ l }) => !month || l.settleMonth === month)
       .filter(({ l }) => !farm || l.farm === farm)
-      .filter(({ l }) => !s || [l.farm, l.barn, l.groupName, l.source, l.memo].join(' ').toLowerCase().includes(s));
+      .filter(({ l }) => !s || [l.farm, l.barn, l.groupName, l.source, l.memo, l.settleMonth].join(' ').toLowerCase().includes(s));
     return groupByFarm(list, farms);
-  }, [lots, params, now, filter, farm, q, farms]);
+  }, [lots, params, now, filter, month, farm, q, farms]);
+
+  const pickMonth = (m: string) => { setMonth(m); if (m && filter === 'open') setFilter('all'); };
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-col gap-3">
         <div>
           <h1 className="text-[clamp(26px,4vw,36px)] leading-tight font-bold">사육 현황</h1>
           <p className="text-sm text-[var(--muted)]">
             {mode === 'loss'
-              ? '주차 칸에 폐사 두수를 넣고 Enter 또는 다른 칸을 누르면 바로 저장됩니다. 주차는 일~토 기준이며 전입일이 속한 주가 1주차, 테두리 칸이 이번 주입니다. 칸에 마우스를 올리면 그 주 날짜가 보입니다.'
+              ? '주차는 일~토 기준, 전입일이 속한 주가 1주차입니다. 초록 칸이 입력 기준일이 속한 주차입니다. 숫자를 넣고 Enter 또는 다른 칸을 누르면 저장됩니다.'
               : '행을 누르면 손실·출하·계획을 바로 입력할 수 있습니다.'}
+            {' '}사육비 정산을 완료로 체크하면 ‘정산 전’ 목록에서 빠집니다.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -46,18 +54,31 @@ export function LotsPage({ openLot }: { openLot: (id: string) => void }) {
             <button type="button" className={mode === 'loss' ? 'on' : ''} onClick={() => setMode('loss')}>주차별 폐사 입력</button>
             <button type="button" className={mode === 'summary' ? 'on' : ''} onClick={() => setMode('summary')}>현황 요약</button>
           </div>
-          <Chip active={filter === 'active'} onClick={() => setFilter('active')}>사육중</Chip>
-          <Chip active={filter === 'closed'} onClick={() => setFilter('closed')}>종료</Chip>
+          <Chip active={filter === 'open'} onClick={() => setFilter('open')}>정산 전</Chip>
+          <Chip active={filter === 'settled'} onClick={() => setFilter('settled')}>정산 완료</Chip>
           <Chip active={filter === 'all'} onClick={() => setFilter('all')}>전체</Chip>
+          <select className="inp w-auto" value={month} onChange={(e) => pickMonth(e.target.value)} aria-label="정산월">
+            <option value="">정산월 전체</option>
+            {months.map((m) => <option key={m} value={m}>{monthLabel(m)} 정산</option>)}
+          </select>
           <select className="inp w-auto" value={farm} onChange={(e) => setFarm(e.target.value)} aria-label="농가">
             <option value="">모든 농가</option>
             {farms.map((f) => <option key={f}>{f}</option>)}
           </select>
           <input className="inp w-40" placeholder="검색" value={q} onChange={(e) => setQ(e.target.value)} aria-label="검색" />
+          {mode === 'loss' && (
+            <label className="refdate">
+              <span>입력 기준일</span>
+              <input type="date" className="inp w-auto" value={refDate} max={now} onChange={(e) => setRefDate(e.target.value || now)} />
+              {ref !== now && <button type="button" className="link" onClick={() => setRefDate(now)}>오늘로</button>}
+            </label>
+          )}
         </div>
       </div>
 
-      {mode === 'loss' ? <LossGrid rows={rows} openLot={openLot} now={now} /> : <Summary rows={rows} openLot={openLot} />}
+      {month && <MonthSummary rows={rows} month={month} />}
+
+      {mode === 'loss' ? <LossGrid rows={rows} openLot={openLot} now={now} refDate={ref} /> : <Summary rows={rows} openLot={openLot} />}
     </div>
   );
 }
@@ -94,11 +115,60 @@ function FarmCell({ rows, i }: { rows: Row[]; i: number }) {
   );
 }
 
+/** 사육비 정산 체크 + 정산월 */
+function SettleCell({ l }: { l: LotRec }) {
+  const { patchLot } = useStore();
+  const toggle = (on: boolean) =>
+    patchLot(l.id, (cur) => ({ settled: on, settleMonth: on && !/^\d{4}-\d{2}$/.test(cur.settleMonth) ? today().slice(0, 7) : cur.settleMonth }),
+      on ? `${lotLabel(l)} 정산 완료` : `${lotLabel(l)} 정산 완료 해제`).catch(() => {});
+  return (
+    <td className="settle" onClick={(e) => e.stopPropagation()}>
+      <label className="inline-flex items-center gap-1.5">
+        <input type="checkbox" className="size-5 accent-[#1d8a57]" checked={!!l.settled} onChange={(e) => toggle(e.target.checked)} aria-label={`${lotLabel(l)} 사육비 정산 완료`} />
+        <CommitInput
+          type="month"
+          value={/^\d{4}-\d{2}$/.test(l.settleMonth) ? l.settleMonth : ''}
+          onCommit={(v) => patchLot(l.id, () => ({ settleMonth: v }), `${lotLabel(l)} 정산월 ${monthLabel(v) || '삭제'}`).catch(() => {})}
+          className="month-inp"
+          aria-label={`${lotLabel(l)} 정산월`}
+        />
+      </label>
+    </td>
+  );
+}
+
+/** 정산월을 고르면 그 달 정산 실적 요약 */
+function MonthSummary({ rows, month }: { rows: Row[]; month: string }) {
+  const t = rows.reduce((a, { x }) => ({ net: a.net + x.net, loss: a.loss + x.loss, ship: a.ship + x.ship, stock: a.stock + Math.max(0, x.stock) }), { net: 0, loss: 0, ship: 0, stock: 0 });
+  const done = rows.filter((r) => r.x.settled).length;
+  const items = [
+    ['로트', `${rows.length}개`, `정산 완료 ${done} · 미완료 ${rows.length - done}`],
+    ['실정산 두수', n0(t.net), '두'],
+    ['출하', n0(t.ship), '두'],
+    ['손실', n0(t.loss), `손실율 ${pct(t.net ? t.loss / t.net : 0)}`],
+    ['육성율', pct(t.net ? (t.ship + t.stock) / t.net : 0), t.stock ? `남은 재고 ${n0(t.stock)}두` : ''],
+  ];
+  return (
+    <section className="monthsum">
+      <h3 className="text-[15px] font-bold">{monthLabel(month)} 사육비 정산 실적</h3>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {items.map(([k, v, sub]) => (
+          <div key={k}>
+            <div className="text-[13px] opacity-75">{k}</div>
+            <div className="num text-2xl font-bold">{v}</div>
+            {sub && <div className="text-[12px] opacity-75">{sub}</div>}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /* ---------- 주차별 폐사 입력 표 (엑셀 손실현황과 같은 배치) ---------- */
-function LossGrid({ rows, openLot, now }: { rows: Row[]; openLot: (id: string) => void; now: string }) {
+function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: string) => void; now: string; refDate: string }) {
   const { patchLot } = useStore();
   const maps = rows.map(({ l }) => weekLossMap(l));
-  const weeksN = Math.min(40, Math.max(20, ...rows.filter((r) => r.x.active).map((r) => r.x.week), ...maps.flatMap((m) => [...m.keys()])));
+  const weeksN = Math.min(40, Math.max(20, ...rows.map((r) => r.x.endWeek), ...maps.flatMap((m) => [...m.keys()])));
   const weeks = Array.from({ length: weeksN }, (_, i) => i + 1);
 
   const setWeek = (l: LotRec, w: number, count: number) =>
@@ -126,55 +196,63 @@ function LossGrid({ rows, openLot, now }: { rows: Row[]; openLot: (id: string) =
               <th className="r">누계</th>
               <th className="r">손실율</th>
               <th className="r">현재고</th>
+              <th>사육비 정산</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(({ l, x }, i) => {
               const m = maps[i];
-              const live = x.active && !l.closed;
+              const live = x.active;
+              const nowWeek = weekNo(l.inDate, now);
+              const refWeek = weekNo(l.inDate, refDate);
+              const showRef = refWeek >= 1 && (live || refWeek <= x.endWeek);
               return (
-                <tr key={l.id} className={x.active ? '' : 'dim'}>
+                <tr key={l.id} className={x.settled ? 'dim' : ''}>
                   <FarmCell rows={rows} i={i} />
-                  <td><button className="link text-left" onClick={() => openLot(l.id)} title="상세 열기">{l.groupName || '그룹명 없음'}</button></td>
-                  <td className="font-medium">{l.barn}{live && <div className="text-[12px] font-normal text-[var(--muted)]">{x.week}주차</div>}</td>
+                  <td><button className="link" onClick={() => openLot(l.id)} title={`상세 열기 · ${l.groupName}`}>{shortGroup(l.groupName) || '그룹명 없음'}</button></td>
+                  <td className="font-medium">
+                    {l.barn}
+                    {showRef && <div className="refwk">{refWeek}주차</div>}
+                  </td>
                   <td>{ymd(l.inDate)}</td>
                   <td className="r num">{x.age}</td>
                   <td className="r num">{n0(x.net)}</td>
                   {weeks.map((w) => {
-                    const future = live && w > x.week;
+                    const future = live && w > nowWeek;
+                    const v = m.get(w) ?? (w <= x.endWeek ? 0 : '');
                     return (
-                      <td key={w} className={`cell wcol ${live && w === x.week ? 'now' : ''}`} title={`${w}주차 ${md(weekSun(l.inDate, w))}(일)~${md(weekSat(l.inDate, w))}(토)`}>
-                        <CommitInput
-                          type="number"
-                          value={m.get(w) || ''}
-                          disabled={future}
-                          onCommit={(v) => setWeek(l, w, Number(v) || 0)}
-                          aria-label={`${lotLabel(l)} ${w}주차 폐사`}
-                        />
+                      <td
+                        key={w}
+                        className={`cell wcol ${showRef && w === refWeek ? 'now' : ''}`}
+                        title={`${w}주차 ${md(weekSun(l.inDate, w))}(일)~${md(weekSat(l.inDate, w))}(토)`}
+                      >
+                        <CommitInput type="number" value={v} disabled={future} onCommit={(s) => setWeek(l, w, Number(s) || 0)} aria-label={`${lotLabel(l)} ${w}주차 폐사`} />
                       </td>
                     );
                   })}
                   <td className="cell wcol">
-                    <CommitInput type="number" value={insLoss(l) || ''} onCommit={(v) => setIns(l, Number(v) || 0)} aria-label={`${lotLabel(l)} 보험처리 차감`} />
+                    <CommitInput type="number" value={insLoss(l)} onCommit={(s) => setIns(l, Number(s) || 0)} aria-label={`${lotLabel(l)} 보험처리 차감`} />
                   </td>
                   <td className="r num font-semibold">{n0(x.loss)}</td>
                   <td className={`r num ${x.lossRate > 0.05 ? 'warn' : ''}`}>{pct(x.lossRate)}</td>
                   <td className="r num">{n0(x.stock)}</td>
+                  <SettleCell l={l} />
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={weeksN + 10} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
+            {!rows.length && <tr><td colSpan={weeksN + 11} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
               <tr>
                 <td className="sticky-col">합계 {rows.length}개</td><td /><td /><td /><td />
                 <td className="r num">{n0(tot.net)}</td>
-                {weeks.map((w) => <td key={w} className="r num wcol">{colSum(w) ? n0(colSum(w)) : ''}</td>)}
+                {weeks.map((w) => <td key={w} className="r num wcol">{n0(colSum(w))}</td>)}
                 <td className="r num wcol">{n0(rows.reduce((s, r) => s + insLoss(r.l), 0))}</td>
                 <td className="r num">{n0(tot.loss)}</td>
                 <td className="r num">{pct(tot.net ? tot.loss / tot.net : 0)}</td>
                 <td className="r num">{n0(tot.stock)}</td>
+                <td />
               </tr>
             </tfoot>
           )}
@@ -188,7 +266,7 @@ function LossGrid({ rows, openLot, now }: { rows: Row[]; openLot: (id: string) =
 function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void }) {
   const { params } = useStore();
   const tot = rows.reduce(
-    (a, { x }) => ({ net: a.net + x.net, loss: a.loss + x.loss, ship: a.ship + x.ship, stock: a.stock + x.stock, exp: a.exp + x.expected, plan: a.plan + x.planTotal }),
+    (a, { x }) => ({ net: a.net + x.net, loss: a.loss + x.loss, ship: a.ship + x.ship, stock: a.stock + x.stock, exp: a.exp + (x.active ? x.expected : 0), plan: a.plan + x.planTotal }),
     { net: 0, loss: 0, ship: 0, stock: 0, exp: 0, plan: 0 },
   );
   return (
@@ -200,17 +278,17 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
               <th className="sticky-col">농가</th><th>그룹명</th><th>동</th><th>전입일</th><th className="r">일령</th><th>자돈</th>
               <th className="r">실정산</th><th className="r">평체</th><th className="r">손실</th><th className="r">손실율</th>
               <th className="r">출하</th><th className="r">현재고</th><th className="r">육성율</th><th>첫출하 예상</th>
-              <th className="r">출하예상</th><th className="r">계획</th><th className="r">잔여</th>
+              <th className="r">출하예상</th><th className="r">계획</th><th className="r">잔여</th><th>사육비 정산</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(({ l, x }, i) => (
-              <tr key={l.id} onClick={() => openLot(l.id)} className={`cursor-pointer ${x.active ? '' : 'dim'}`}>
+              <tr key={l.id} onClick={() => openLot(l.id)} className={`cursor-pointer ${x.settled ? 'dim' : ''}`}>
                 <FarmCell rows={rows} i={i} />
-                <td>{l.groupName}</td>
+                <td>{shortGroup(l.groupName)}</td>
                 <td className="font-medium">{l.barn}</td>
                 <td>{ymd(l.inDate)}</td>
-                <td className="r num">{x.age}{l.closed && <span className="ml-1 text-[12px] text-[var(--muted)]">종료</span>}</td>
+                <td className="r num">{x.age}</td>
                 <td>{l.source}</td>
                 <td className="r num">{n0(x.net)}</td>
                 <td className="r num">{n1(x.avgW)}</td>
@@ -223,14 +301,15 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <td className="r num">{x.active ? n0(x.expected) : ''}</td>
                 <td className="r num">{x.planTotal ? n0(x.planTotal) : ''}</td>
                 <td className={`r num ${Math.round(x.remain) < 0 ? 'warn' : ''}`}>{x.active || x.planTotal ? n0(x.remain) : ''}</td>
+                <SettleCell l={l} />
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={17} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
+            {!rows.length && <tr><td colSpan={18} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
               <tr>
-                <td colSpan={6}>합계 {rows.length}개 로트</td>
+                <td className="sticky-col">합계 {rows.length}개</td><td colSpan={5} />
                 <td className="r num">{n0(tot.net)}</td><td />
                 <td className="r num">{n0(tot.loss)}</td>
                 <td className="r num">{pct(tot.net ? tot.loss / tot.net : 0)}</td>
@@ -241,6 +320,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <td className="r num">{n0(tot.exp)}</td>
                 <td className="r num">{n0(tot.plan)}</td>
                 <td className="r num">{n0(tot.exp - tot.plan)}</td>
+                <td />
               </tr>
             </tfoot>
           )}

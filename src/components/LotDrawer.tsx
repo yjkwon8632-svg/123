@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from '../lib/store';
-import { derive, insLoss, insLossPatch, lotLabel, n0, n1, newId, pct, weekLossMap, weekLossPatch } from '../lib/calc';
-import { addDays, diffDays, isDate, md, today, weekSat, weekSun, weekday, ymd } from '../lib/date';
+import { derive, insLoss, insLossPatch, lotLabel, monthLabel, n0, n1, newId, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
+import { addDays, isDate, md, today, weekSat, weekSun, weekday, ymd } from '../lib/date';
 import { SHIP_TYPES } from '../types';
 import type { Lot, LotRec, ShipType } from '../types';
 import { CommitInput, ConfirmButton, Field } from './ui';
@@ -34,8 +34,8 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
       >
         <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--line)] bg-[var(--bg)] px-5 py-4">
           <div>
-            <p className="text-[13px] text-[var(--muted)]">{lot.groupName || '그룹명 없음'} · 전입 {ymd(lot.inDate)} · {x.week}주차</p>
-            <h2 className="text-2xl font-bold">{lotLabel(lot)} <span className={`tag ${x.active ? 'tag-live' : ''}`}>{x.active ? '사육중' : '종료'}</span></h2>
+            <p className="text-[13px] text-[var(--muted)]">{shortGroup(lot.groupName) || '그룹명 없음'} · 전입 {ymd(lot.inDate)}{x.active ? ` · 이번 주 ${x.week}주차` : ''}</p>
+            <h2 className="text-2xl font-bold">{lotLabel(lot)} <span className={`tag ${x.settled ? '' : x.active ? 'tag-live' : 'tag-soon'}`}>{x.settled ? `정산 완료${lot.settleMonth ? ` · ${monthLabel(lot.settleMonth)}` : ''}` : x.active ? '사육중' : '출하 완료 · 정산 전'}</span></h2>
           </div>
           <button className="btn btn-ghost" onClick={onClose} aria-label="닫기">닫기 ✕</button>
         </header>
@@ -59,7 +59,7 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
             ))}
           </div>
 
-          <LossSection lot={lot} week={x.week} net={x.net} loss={x.loss} />
+          <LossSection lot={lot} week={x.active ? x.week : 0} endWeek={x.endWeek} net={x.net} loss={x.loss} />
           <ShipSection lot={lot} shipBy={x.shipBy} total={x.ship} />
           <PlanSection lot={lot} />
 
@@ -81,20 +81,25 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
               <Field label="APX"><CommitInput value={lot.vaccines.apx} onCommit={(v) => set({ vaccines: { ...lot.vaccines, apx: v.trim() } })} /></Field>
               <Field label="PRRS"><CommitInput value={lot.vaccines.prrs} onCommit={(v) => set({ vaccines: { ...lot.vaccines, prrs: v.trim() } })} /></Field>
               <Field label="구충"><CommitInput value={lot.vaccines.deworm} onCommit={(v) => set({ vaccines: { ...lot.vaccines, deworm: v.trim() } })} /></Field>
-              <Field label="정산월"><CommitInput value={lot.settleMonth} onCommit={(v) => set({ settleMonth: v.trim() })} /></Field>
               <Field label="종료일"><CommitInput value={lot.endDate} onCommit={(v) => set({ endDate: v.trim() })} /></Field>
               <Field label="메모" wide><CommitInput value={lot.memo} onCommit={(v) => set({ memo: v })} /></Field>
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-5 accent-black"
-                  checked={lot.closed}
-                  onChange={(e) => set({ closed: e.target.checked, closedAge: e.target.checked ? diffDays(lot.inDate, now) : null })}
-                />
-                사육 종료 처리 (일령 고정)
-              </label>
+              <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[var(--soft)] px-3 py-2">
+                <label className="flex items-center gap-2 text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-[#1d8a57]"
+                    checked={!!lot.settled}
+                    onChange={(e) => set({ settled: e.target.checked, settleMonth: e.target.checked && !/^\d{4}-\d{2}$/.test(lot.settleMonth) ? now.slice(0, 7) : lot.settleMonth })}
+                  />
+                  사육비 정산 완료
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  정산월
+                  <CommitInput type="month" className="w-44" value={/^\d{4}-\d{2}$/.test(lot.settleMonth) ? lot.settleMonth : ''} onCommit={(v) => set({ settleMonth: v })} />
+                </label>
+              </div>
               <ConfirmButton onConfirm={() => { removeLot(lot.id).catch(() => {}); onClose(); }}>이 로트 삭제</ConfirmButton>
             </div>
             <p className="mt-3 text-[12px] text-[var(--muted)]">마지막 수정: {lot.updatedBy || '-'} · {lot.updatedAt ? new Date(lot.updatedAt).toLocaleString('ko-KR') : '-'}</p>
@@ -106,11 +111,11 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
 }
 
 /* ---------- 주별 손실 ---------- */
-function LossSection({ lot, week, net, loss }: { lot: LotRec; week: number; net: number; loss: number }) {
+function LossSection({ lot, week, endWeek, net, loss }: { lot: LotRec; week: number; endWeek: number; net: number; loss: number }) {
   const { patchLot } = useStore();
   const byWeek = weekLossMap(lot);
   const ins = insLoss(lot);
-  const maxW = Math.max(20, Math.min(week, 40), ...byWeek.keys());
+  const maxW = Math.max(20, Math.min(endWeek, 40), ...byWeek.keys());
 
   const setWeek = (w: number, count: number) =>
     patchLot(lot.id, (cur) => weekLossPatch(cur, w, count), `${w}주차 손실 ${count}두 저장`).catch(() => {});
@@ -119,17 +124,17 @@ function LossSection({ lot, week, net, loss }: { lot: LotRec; week: number; net:
 
   return (
     <section>
-      <h3 className="sec">주별 손실두수 <span className="font-normal text-[var(--muted)]">누계 {n0(loss)}두 · 손실율 {pct(net ? loss / net : 0)} · 현재 {week}주차</span></h3>
+      <h3 className="sec">주별 손실두수 <span className="font-normal text-[var(--muted)]">누계 {n0(loss)}두 · 손실율 {pct(net ? loss / net : 0)} {week ? ` · 초록 칸이 이번 주(${week}주차)` : ''}</span></h3>
       <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
         {Array.from({ length: maxW }, (_, i) => i + 1).map((w) => (
-          <label key={w} className={`wk ${w === week && !lot.closed ? 'wk-now' : ''}`}>
+          <label key={w} className={`wk ${w === week ? 'wk-now' : ''}`}>
             <span title={`${md(weekSun(lot.inDate, w))}~${md(weekSat(lot.inDate, w))}`}>{w}주 <span className="opacity-70">{md(weekSun(lot.inDate, w))}~</span></span>
-            <CommitInput type="number" value={byWeek.get(w) || ''} placeholder="0" onCommit={(v) => setWeek(w, num(v))} className="wk-inp" />
+            <CommitInput type="number" value={byWeek.get(w) ?? (w <= endWeek ? 0 : '')} disabled={!!week && w > week} onCommit={(v) => setWeek(w, num(v))} className="wk-inp" />
           </label>
         ))}
         <label className="wk col-span-2">
           <span>보험처리 차감</span>
-          <CommitInput type="number" value={ins || ''} placeholder="0" onCommit={(v) => setIns(num(v))} className="wk-inp" />
+          <CommitInput type="number" value={ins} onCommit={(v) => setIns(num(v))} className="wk-inp" />
         </label>
       </div>
     </section>

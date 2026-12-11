@@ -37,7 +37,9 @@ export interface Vaccines {
 export interface Lot {
   region: string;
   order: number;
-  settleMonth: string; // 정산월
+  settleMonth: string; // 사육비 정산월 YYYY-MM
+  settled?: boolean; // 사육비 정산 완료 (완료되어야 종료된 그룹)
+  settleMonthRaw?: string; // 엑셀 원래 값
   endDate: string; // 종료일
   groupName: string;
   inDate: string; // 전입일

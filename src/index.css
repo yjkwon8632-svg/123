@@ -143,3 +143,19 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .tbl td .link, .tbl td button.link { text-align: center !important; }
 .tbl .cell .inp { text-align: center; margin-inline: auto; display: block; }
 .tbl td.farmcell { vertical-align: middle; }
+
+/* 입력 기준 주차: 초록 */
+:root { --green: #1d8a57; --green-soft: light-dark(#cdf3dc, #123d28); }
+.lossgrid .now { background: var(--green-soft); }
+.lossgrid .now .inp, .lossgrid .now .inp:hover { border: 2px solid var(--green); background: light-dark(#e9fbf0, #0f2a1d); font-weight: 700; }
+.refwk { display: inline-block; margin-top: 2px; padding: 0 7px; border-radius: 999px; background: var(--green); color: #fff; font-size: 12px; font-weight: 600; }
+.wk-now span { color: var(--green); }
+.wk-now .inp { border: 2px solid var(--green); background: light-dark(#e9fbf0, #0f2a1d); }
+.wk-inp:disabled { opacity: 0.35; }
+.refdate { display: inline-flex; align-items: center; gap: 8px; padding: 2px 4px 2px 12px; border-radius: 12px; background: var(--green-soft); font-size: 14px; font-weight: 600; }
+
+/* 사육비 정산 */
+.tbl td.settle { padding: 4px 8px; }
+.month-inp { min-height: 36px; width: 9.5rem; padding: 4px 8px; font-size: 14px; }
+.monthsum { background: var(--mint); color: #0b0b0b; border-radius: 16px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.refwk { display: table; margin: 3px auto 0; }
