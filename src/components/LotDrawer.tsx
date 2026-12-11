@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from '../lib/store';
-import { derive, lotLabel, n0, n1, newId, pct } from '../lib/calc';
+import { derive, insLoss, insLossPatch, lotLabel, n0, n1, newId, pct, weekLossMap, weekLossPatch } from '../lib/calc';
 import { addDays, diffDays, isDate, md, today, weekday, ymd } from '../lib/date';
 import { SHIP_TYPES } from '../types';
-import type { Lot, LotRec, LossEntry, ShipType } from '../types';
+import type { Lot, LotRec, ShipType } from '../types';
 import { CommitInput, ConfirmButton, Field } from './ui';
 
 const num = (v: string) => (v.trim() === '' ? 0 : Number(v.replace(/,/g, '')) || 0);
@@ -108,21 +108,14 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
 /* ---------- 주별 손실 ---------- */
 function LossSection({ lot, week, net, loss }: { lot: LotRec; week: number; net: number; loss: number }) {
   const { patchLot } = useStore();
-  const byWeek = new Map<number, number>();
-  for (const l of lot.losses) if (l.kind !== '보험차감') byWeek.set(l.week, (byWeek.get(l.week) || 0) + l.count);
-  const ins = lot.losses.filter((l) => l.kind === '보험차감').reduce((s, l) => s + l.count, 0);
+  const byWeek = weekLossMap(lot);
+  const ins = insLoss(lot);
   const maxW = Math.max(20, Math.min(week, 40), ...byWeek.keys());
 
   const setWeek = (w: number, count: number) =>
-    patchLot(lot.id, (cur) => {
-      const keep = cur.losses.filter((l) => !(l.week === w && l.kind !== '보험차감'));
-      const add: LossEntry[] = count ? [{ id: newId('l'), date: addDays(cur.inDate, w * 7 - 1), week: w, count, kind: '폐사', memo: '' }] : [];
-      return { losses: [...keep, ...add] };
-    }, `${w}주차 손실 ${count}두 저장`).catch(() => {});
+    patchLot(lot.id, (cur) => weekLossPatch(cur, w, count), `${w}주차 손실 ${count}두 저장`).catch(() => {});
   const setIns = (count: number) =>
-    patchLot(lot.id, (cur) => ({
-      losses: [...cur.losses.filter((l) => l.kind !== '보험차감'), ...(count ? [{ id: newId('i'), date: today(), week: 0, count, kind: '보험차감' as const, memo: '' }] : [])],
-    }), '보험처리 차감 저장').catch(() => {});
+    patchLot(lot.id, (cur) => insLossPatch(cur, count, today()), '보험처리 차감 저장').catch(() => {});
 
   return (
     <section>

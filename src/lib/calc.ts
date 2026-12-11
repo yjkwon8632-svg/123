@@ -1,4 +1,4 @@
-import type { LotRec, Params, ShipType } from '../types';
+import type { LossEntry, LotRec, Params, ShipType } from '../types';
 import { addDays, diffDays } from './date';
 
 export interface Derived {
@@ -62,3 +62,27 @@ export const pct = (v: number, d = 1) => `${(v * 100).toFixed(d)}%`;
 export const lotLabel = (l: LotRec) => `${l.farm}${l.barn ? ` ${l.barn}` : ''}`;
 
 export const newId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/* ---------- 주차별 손실 (엑셀의 1주~20주 + 보험처리 차감 칸) ---------- */
+
+/** 주차 → 폐사·도태 합계 */
+export function weekLossMap(lot: LotRec) {
+  const m = new Map<number, number>();
+  for (const l of lot.losses) if (l.kind !== '보험차감') m.set(l.week, (m.get(l.week) || 0) + l.count);
+  return m;
+}
+
+export const insLoss = (lot: LotRec) => lot.losses.filter((l) => l.kind === '보험차감').reduce((s, l) => s + l.count, 0);
+
+/** 해당 주차의 손실 합계를 count 로 바꾸는 패치 */
+export function weekLossPatch(cur: LotRec, w: number, count: number): { losses: LossEntry[] } {
+  const keep = cur.losses.filter((l) => !(l.week === w && l.kind !== '보험차감'));
+  const add: LossEntry[] = count ? [{ id: newId('l'), date: addDays(cur.inDate, w * 7 - 1), week: w, count, kind: '폐사', memo: '' }] : [];
+  return { losses: [...keep, ...add] };
+}
+
+/** 보험처리 차감 합계를 count 로 바꾸는 패치 */
+export function insLossPatch(cur: LotRec, count: number, date: string): { losses: LossEntry[] } {
+  const add: LossEntry[] = count ? [{ id: newId('i'), date, week: 0, count, kind: '보험차감', memo: '' }] : [];
+  return { losses: [...cur.losses.filter((l) => l.kind !== '보험차감'), ...add] };
+}
