@@ -22,12 +22,13 @@ export function LotsPage({ openLot }: { openLot: (id: string) => void }) {
   const farms = useMemo(() => [...new Set(lots.map((l) => l.farm))], [lots]);
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return lots
+    const list = lots
       .map((l) => ({ l, x: derive(l, params, now) }))
       .filter(({ x }) => (filter === 'all' ? true : filter === 'active' ? x.active : !x.active))
       .filter(({ l }) => !farm || l.farm === farm)
       .filter(({ l }) => !s || [l.farm, l.barn, l.groupName, l.source, l.memo].join(' ').toLowerCase().includes(s));
-  }, [lots, params, now, filter, farm, q]);
+    return groupByFarm(list, farms);
+  }, [lots, params, now, filter, farm, q, farms]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,7 +62,37 @@ export function LotsPage({ openLot }: { openLot: (id: string) => void }) {
   );
 }
 
-type Row = { l: LotRec; x: Derived };
+type Row = { l: LotRec; x: Derived; span: number };
+
+/** 같은 농가끼리 붙여 정렬하고, 농가 칸을 합칠 행 수(span)를 계산. 묶인 행의 첫 줄만 span>0 */
+function groupByFarm(list: Omit<Row, 'span'>[], farmOrder: string[]): Row[] {
+  const rank = new Map(farmOrder.map((f, i) => [f, i]));
+  const sorted = list
+    .map((r, i) => ({ ...r, i }))
+    .sort((a, b) => (rank.get(a.l.farm) ?? 0) - (rank.get(b.l.farm) ?? 0) || a.i - b.i);
+  const out: Row[] = sorted.map(({ l, x }) => ({ l, x, span: 0 }));
+  for (let i = 0; i < out.length; ) {
+    let j = i;
+    while (j < out.length && out[j].l.farm === out[i].l.farm) j++;
+    out[i].span = j - i;
+    i = j;
+  }
+  return out;
+}
+
+/** 합쳐진 농가 칸: 농가명 + 로트 수 + 현재고 합계 */
+function FarmCell({ rows, i }: { rows: Row[]; i: number }) {
+  const r = rows[i];
+  if (!r.span) return null;
+  const group = rows.slice(i, i + r.span);
+  const stock = group.reduce((s, g) => s + Math.max(0, g.x.stock), 0);
+  return (
+    <td rowSpan={r.span} className="farmcell sticky-col" onClick={(e) => e.stopPropagation()}>
+      <div className="font-bold">{r.l.farm}</div>
+      <div className="text-[12px] text-[var(--muted)]">{r.span}개 로트{stock ? ` · 재고 ${n0(stock)}` : ''}</div>
+    </td>
+  );
+}
 
 /* ---------- 주차별 폐사 입력 표 (엑셀 손실현황과 같은 배치) ---------- */
 function LossGrid({ rows, openLot, now }: { rows: Row[]; openLot: (id: string) => void; now: string }) {
@@ -84,7 +115,9 @@ function LossGrid({ rows, openLot, now }: { rows: Row[]; openLot: (id: string) =
         <table className="tbl lossgrid">
           <thead>
             <tr>
-              <th className="sticky-col">농가 · 동</th>
+              <th className="sticky-col">농가</th>
+              <th>그룹명</th>
+              <th>동</th>
               <th>전입일</th>
               <th className="r">일령</th>
               <th className="r">실정산</th>
@@ -101,10 +134,9 @@ function LossGrid({ rows, openLot, now }: { rows: Row[]; openLot: (id: string) =
               const live = x.active && !l.closed;
               return (
                 <tr key={l.id} className={x.active ? '' : 'dim'}>
-                  <td className="sticky-col">
-                    <button className="link text-left font-medium" onClick={() => openLot(l.id)}>{lotLabel(l)}</button>
-                    {live && <div className="text-[12px] text-[var(--muted)]">{x.week}주차</div>}
-                  </td>
+                  <FarmCell rows={rows} i={i} />
+                  <td><button className="link text-left" onClick={() => openLot(l.id)} title="상세 열기">{l.groupName || '그룹명 없음'}</button></td>
+                  <td className="font-medium">{l.barn}{live && <div className="text-[12px] font-normal text-[var(--muted)]">{x.week}주차</div>}</td>
                   <td>{ymd(l.inDate)}</td>
                   <td className="r num">{x.age}</td>
                   <td className="r num">{n0(x.net)}</td>
@@ -131,12 +163,12 @@ function LossGrid({ rows, openLot, now }: { rows: Row[]; openLot: (id: string) =
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={weeksN + 8} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
+            {!rows.length && <tr><td colSpan={weeksN + 10} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
               <tr>
-                <td className="sticky-col">합계 {rows.length}개</td><td /><td />
+                <td className="sticky-col">합계 {rows.length}개</td><td /><td /><td /><td />
                 <td className="r num">{n0(tot.net)}</td>
                 {weeks.map((w) => <td key={w} className="r num wcol">{colSum(w) ? n0(colSum(w)) : ''}</td>)}
                 <td className="r num wcol">{n0(rows.reduce((s, r) => s + insLoss(r.l), 0))}</td>
@@ -165,18 +197,18 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
         <table className="tbl tbl-wide">
           <thead>
             <tr>
-              <th>농가</th><th>동</th><th>그룹명</th><th>전입일</th><th className="r">일령</th><th>자돈</th>
+              <th className="sticky-col">농가</th><th>그룹명</th><th>동</th><th>전입일</th><th className="r">일령</th><th>자돈</th>
               <th className="r">실정산</th><th className="r">평체</th><th className="r">손실</th><th className="r">손실율</th>
               <th className="r">출하</th><th className="r">현재고</th><th className="r">육성율</th><th>첫출하 예상</th>
               <th className="r">출하예상</th><th className="r">계획</th><th className="r">잔여</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ l, x }) => (
+            {rows.map(({ l, x }, i) => (
               <tr key={l.id} onClick={() => openLot(l.id)} className={`cursor-pointer ${x.active ? '' : 'dim'}`}>
-                <td className="font-medium">{l.farm}</td>
-                <td>{l.barn}</td>
-                <td className="text-[13px] text-[var(--muted)]">{l.groupName}</td>
+                <FarmCell rows={rows} i={i} />
+                <td>{l.groupName}</td>
+                <td className="font-medium">{l.barn}</td>
                 <td>{ymd(l.inDate)}</td>
                 <td className="r num">{x.age}{l.closed && <span className="ml-1 text-[12px] text-[var(--muted)]">종료</span>}</td>
                 <td>{l.source}</td>

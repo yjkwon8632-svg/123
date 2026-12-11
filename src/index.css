@@ -133,3 +133,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .inp.w-auto { width: auto; }
 .inp.w-40 { width: 10rem; }
 .inp.w-28 { width: 7rem; }
+/* 사육현황: 같은 농가는 한 칸으로 합침 */
+.tbl td.farmcell { vertical-align: top; border-right: 1px solid var(--line); background: var(--bg); cursor: default; min-width: 120px; }
+.tbl tbody tr:hover td.farmcell { background: var(--bg); }
+.tbl .dim td.farmcell { color: var(--ink); }
