@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useStore } from '../lib/store';
+import { DEFAULT_PARAMS } from '../types';
 import { derive, lotLabel, n0, newId } from '../lib/calc';
 import { isDate, today, weekNo, ymd } from '../lib/date';
 import { LOSS_KINDS, SHIP_TYPES } from '../types';
@@ -160,20 +161,47 @@ function NewLotCard({ onCreated }: { onCreated: (id: string) => void }) {
 
 function ParamsCard() {
   const { params, saveParams } = useStore();
-  const fromParams = () => ({ t: String(params.targetWeight), a: String(params.adg), s: String(Math.round(params.survivalCut * 1000) / 10) });
+  const fromParams = () => ({
+    t: String(params.targetWeight),
+    a: String(params.adg),
+    s: String(Math.round(params.survivalCut * 1000) / 10),
+    k: String(params.truckSize),
+    f: String(Math.round(params.firstRate * 1000) / 10),
+    c: params.curve.join(','),
+    l: String(params.lastLoads),
+  });
   const [p, setP] = useState(fromParams);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => setP(fromParams()), [params]);
+  const curve = p.c.split(/[,\s:]+/).map(Number).filter((v) => v > 0);
+  const save = () =>
+    saveParams({
+      targetWeight: Number(p.t) || 114,
+      adg: Number(p.a) || 0.95,
+      survivalCut: (Number(p.s) || 95) / 100,
+      truckSize: Number(p.k) || 60,
+      firstRate: (Number(p.f) >= 0 && p.f !== '' ? Number(p.f) : 10) / 100,
+      curve: curve.length ? curve : DEFAULT_PARAMS.curve,
+      lastLoads: Number(p.l) || 2,
+    }).catch(() => {});
+  const inp = (k: keyof typeof p, mode: 'decimal' | 'text' = 'decimal') => (
+    <input className="inp" inputMode={mode} value={p[k]} onChange={(e) => setP({ ...p, [k]: e.target.value })} />
+  );
   return (
     <Card title="계산 기준값">
-      <form
-        className="grid grid-cols-3 gap-3"
-        onSubmit={(e) => { e.preventDefault(); saveParams({ targetWeight: Number(p.t) || 114, adg: Number(p.a) || 0.95, survivalCut: (Number(p.s) || 95) / 100 }).catch(() => {}); }}
-      >
-        <Field label="출하체중(kg)"><input className="inp" inputMode="decimal" value={p.t} onChange={(e) => setP({ ...p, t: e.target.value })} /></Field>
-        <Field label="일당증체(kg)"><input className="inp" inputMode="decimal" value={p.a} onChange={(e) => setP({ ...p, a: e.target.value })} /></Field>
-        <Field label="육성율 기준(%)"><input className="inp" inputMode="decimal" value={p.s} onChange={(e) => setP({ ...p, s: e.target.value })} /></Field>
+      <form className="grid grid-cols-3 gap-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <Field label="출하체중(kg)">{inp('t')}</Field>
+        <Field label="일당증체(kg)">{inp('a')}</Field>
+        <Field label="육성율 기준(%)">{inp('s')}</Field>
         <p className="col-span-3 text-[13px] text-[var(--muted)]">첫출하 예상일 = 전입일 + (출하체중 − 평체) ÷ 일당증체. 출하 전 로트는 육성율이 기준을 넘으면 실정산 × 기준으로 출하예상두수를 잡습니다 (엑셀과 동일).</p>
+        <Field label="1차 상차 두수">{inp('k')}</Field>
+        <Field label="1주차 출하(재고의 %)">{inp('f')}</Field>
+        <Field label="막탕 최대 차수">{inp('l')}</Field>
+        <Field label="2주차~막탕 비율" wide>{inp('c', 'text')}</Field>
+        <p className="col-span-3 text-[13px] text-[var(--muted)]">
+          자동 출하계획: 첫출하 주를 1주차로, 1주차 + 비율 칸 수({1 + curve.length}주) 동안 출하합니다. 1주차가 상차 두수의 절반 미만이면 한 주 미루고,
+          막탕은 최대 차수 × 상차 두수 이내로 맞춥니다. 상차 두수의 절반 미만인 주는 다음 주로 합칩니다.
+        </p>
         <button className="btn btn-line col-span-3">기준값 저장</button>
       </form>
     </Card>

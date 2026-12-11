@@ -1,5 +1,6 @@
-import type { LossEntry, LotRec, Params, ShipType } from '../types';
+import type { LossEntry, LotRec, Params, PlanEntry, ShipType } from '../types';
 import { addDays, diffDays, today, weekLossDate, weekNo } from './date';
+import { autoPlan } from './plan';
 
 export interface Derived {
   net: number; // 실정산 두수
@@ -14,8 +15,10 @@ export interface Derived {
   survival: number; // 육성율
   firstShip: string; // 첫출하 예상일
   expected: number; // 출하예상두수
-  planTotal: number;
-  remain: number; // 계획 후 잔여
+  plans: PlanEntry[]; // 화면에 쓰는 출하계획: 지난 계획 + (자동 또는 직접 입력한) 앞으로의 계획
+  planAuto: boolean; // 자동 계획 사용 중
+  planTotal: number; // 오늘 이후 계획 합계
+  remain: number; // 출하예상 − 오늘 이후 계획
   active: boolean; // 재고 있음
   settled: boolean; // 사육비 정산 완료
   endWeek: number; // 주차 칸에 0을 채울 마지막 주차
@@ -41,7 +44,11 @@ export function derive(lot: LotRec, p: Params, now: string): Derived {
   const growDays = avgW > 0 ? (p.targetWeight - avgW) / p.adg : 160 - (lot.inAge || 0);
   const firstShip = addDays(lot.inDate, Math.floor(growDays + (lot.adjDays || 0)));
   const expected = ship > 0 ? stock : survival > p.survivalCut ? net * p.survivalCut : stock;
-  const planTotal = sum(lot.plans);
+  const planAuto = lot.planMode !== 'manual';
+  const plans = planAuto
+    ? [...lot.plans.filter((x) => x.date < now), ...(stock > 0 ? autoPlan(lot, { stock, expected, firstShip }, p, now) : [])]
+    : lot.plans;
+  const planTotal = sum(plans.filter((x) => x.date >= now));
   return {
     net,
     avgW,
@@ -55,6 +62,8 @@ export function derive(lot: LotRec, p: Params, now: string): Derived {
     survival,
     firstShip,
     expected,
+    plans,
+    planAuto,
     planTotal,
     remain: expected - planTotal,
     active: stock > 0,
@@ -100,3 +109,12 @@ export const shortGroup = (g: string) => (g || '').replace(/^.*?-(?=\d{4})/, '')
 
 /** 정산월 표시: 2026-11 → 26년 11월 */
 export const monthLabel = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? `${m.slice(2, 4)}년 ${Number(m.slice(5))}월` : m);
+
+/** 계획을 직접 고치기 전에: 자동 계획을 저장된 계획으로 바꿈 (지난 계획은 그대로) */
+export function manualPlans(cur: LotRec, p: Params, now: string): PlanEntry[] {
+  if (cur.planMode === 'manual') return cur.plans;
+  return derive(cur, p, now).plans.map((x) => (x.auto ? { id: newId('p'), date: x.date, count: x.count } : x));
+}
+
+/** 자동 계획으로 되돌림: 오늘 이후 저장된 계획을 지움 */
+export const autoPlansPatch = (cur: LotRec, now: string) => ({ planMode: 'auto' as const, plans: cur.plans.filter((x) => x.date < now) });

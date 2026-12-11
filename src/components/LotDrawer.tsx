@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from '../lib/store';
-import { derive, insLoss, insLossPatch, lotLabel, monthLabel, n0, n1, newId, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
+import { autoPlansPatch, derive, insLoss, insLossPatch, lotLabel, manualPlans, monthLabel, n0, n1, newId, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
 import { addDays, isDate, md, today, weekSat, weekSun, weekday, ymd } from '../lib/date';
 import { SHIP_TYPES } from '../types';
-import type { Lot, LotRec, ShipType } from '../types';
+import type { Lot, LotRec, PlanEntry, ShipType } from '../types';
 import { CommitInput, ConfirmButton, Field } from './ui';
 
 const num = (v: string) => (v.trim() === '' ? 0 : Number(v.replace(/,/g, '')) || 0);
@@ -175,36 +175,59 @@ function ShipSection({ lot, shipBy, total }: { lot: LotRec; shipBy: Record<ShipT
 
 /* ---------- 출하 계획 ---------- */
 function PlanSection({ lot }: { lot: LotRec }) {
-  const { patchLot } = useStore();
-  const [f, setF] = useState({ date: addDays(today(), 1), count: '' });
+  const { patchLot, params } = useStore();
+  const now = today();
+  const x = derive(lot, params, now);
+  const [f, setF] = useState({ date: addDays(now, 1), count: '' });
+  // 자동 계획 항목은 저장된 id 가 없으므로 날짜·두수로 찾음
+  const find = (list: PlanEntry[], pid: string) => {
+    const shown = x.plans.find((p) => p.id === pid);
+    return list.find((p) => p.id === pid) ?? (shown ? list.find((p) => p.date === shown.date && p.count === shown.count) : undefined);
+  };
   const add = () => {
     const c = num(f.count);
     if (!c || !isDate(f.date)) return;
-    patchLot(lot.id, (cur) => ({ plans: [...cur.plans, { id: newId('p'), date: f.date, count: c }] }), `출하계획 ${c}두 추가`)
+    patchLot(lot.id, (cur) => ({ planMode: 'manual' as const, plans: [...manualPlans(cur, params, now), { id: newId('p'), date: f.date, count: c }] }), `출하계획 ${c}두 추가`)
       .then(() => setF((p) => ({ ...p, count: '' }))).catch(() => {});
   };
+  const remove = (pid: string) =>
+    patchLot(lot.id, (cur) => {
+      const list = manualPlans(cur, params, now);
+      const p = find(list, pid);
+      return { planMode: 'manual' as const, plans: list.filter((q) => q !== p) };
+    }, '계획 삭제').catch(() => {});
   const done = (pid: string) =>
     patchLot(lot.id, (cur) => {
-      const p = cur.plans.find((x) => x.id === pid);
+      const list = manualPlans(cur, params, now);
+      const p = find(list, pid);
       if (!p) return {};
       return {
-        plans: cur.plans.filter((x) => x.id !== pid),
-        ships: [...cur.ships, { id: newId('s'), date: p.date > today() ? today() : p.date, type: '내부', count: p.count, memo: '계획에서 출하 처리' }],
+        plans: list.filter((q) => q !== p),
+        ships: [...cur.ships, { id: newId('s'), date: p.date > now ? now : p.date, type: '내부', count: p.count, memo: '계획에서 출하 처리' }],
+        // 자동 계획이던 로트는 실적을 넣은 뒤 남은 재고로 다시 자동 배정
+        ...(cur.planMode === 'manual' ? {} : { planMode: 'auto' as const, plans: cur.plans.filter((q) => q.date < now) }),
       };
     }, '출하 실적으로 옮겼습니다').catch(() => {});
-  const plans = [...lot.plans].sort((a, b) => a.date.localeCompare(b.date));
-  const now = today();
+  const plans = [...x.plans].sort((a, b) => a.date.localeCompare(b.date));
   return (
     <section>
-      <h3 className="sec">출하 계획 <span className="font-normal text-[var(--muted)]">‘출하 완료’를 누르면 실적(내부)으로 옮겨집니다</span></h3>
+      <h3 className="sec">
+        출하 계획 {x.planAuto ? <span className="chip-auto">자동</span> : <span className="chip-manual">직접</span>}{' '}
+        <span className="font-normal text-[var(--muted)]">‘출하 완료’를 누르면 실적(내부)으로 옮겨집니다</span>
+      </h3>
+      {!x.planAuto && (
+        <p className="mt-1 flex items-center gap-2 text-[13px] text-[var(--muted)]">
+          직접 고친 계획입니다. <ConfirmButton className="btn-sm" onConfirm={() => patchLot(lot.id, (cur) => autoPlansPatch(cur, now), '자동 계획으로').catch(() => {})}>자동으로 되돌리기</ConfirmButton>
+        </p>
+      )}
       <form className="addrow" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <input type="date" className="inp" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="계획일" />
         <input className="inp" inputMode="numeric" placeholder="두수" value={f.count} onChange={(e) => setF({ ...f, count: e.target.value })} aria-label="두수" />
         <button className="btn btn-dark">계획 추가</button>
       </form>
       <EntryList
-        rows={plans.map((p) => ({ id: p.id, left: `${md(p.date)}(${weekday(p.date)})${p.date < now ? ' · 지난 계획' : ''}`, count: p.count, memo: '' }))}
-        onDelete={(pid) => patchLot(lot.id, (cur) => ({ plans: cur.plans.filter((p) => p.id !== pid) }), '계획 삭제').catch(() => {})}
+        rows={plans.map((p) => ({ id: p.id, left: `${md(p.date)}(${weekday(p.date)})${p.date < now ? ' · 지난 계획' : ''}`, count: p.count, memo: p.auto ? `자동 · 출하 ${p.slot}주차 · 약 ${p.loads}차` : '' }))}
+        onDelete={remove}
         extra={(pid) => <button type="button" className="btn btn-line btn-sm" onClick={() => done(pid)}>출하 완료</button>}
         empty="출하 계획이 없습니다."
       />

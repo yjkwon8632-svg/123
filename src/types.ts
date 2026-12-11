@@ -24,6 +24,9 @@ export interface PlanEntry {
   id: string;
   date: string;
   count: number;
+  auto?: boolean; // 자동 계획(저장되지 않고 매번 계산됨)
+  loads?: number; // 상차 차수
+  slot?: number; // 첫출하 기준 몇 주차 출하인지
 }
 
 export interface Vaccines {
@@ -59,6 +62,7 @@ export interface Lot {
   losses: LossEntry[];
   ships: ShipEntry[];
   plans: PlanEntry[];
+  planMode?: 'auto' | 'manual'; // 출하계획: 자동(기본) / 직접 수정함
   updatedAt: string;
   updatedBy: string;
 }
@@ -71,6 +75,18 @@ export interface Params {
   targetWeight: number; // 출하 목표 체중(kg)
   adg: number; // 일당증체(kg)
   survivalCut: number; // 출하예상두수 기준 육성율
+  truckSize: number; // 1차(트럭 한 대) 상차 두수
+  firstRate: number; // 첫 주 출하 비율(재고 기준)
+  curve: number[]; // 2주차~마지막 주 출하 비율
+  lastLoads: number; // 막탕 최대 차수
 }
 
-export const DEFAULT_PARAMS: Params = { targetWeight: 114, adg: 0.95, survivalCut: 0.95 };
+export const DEFAULT_PARAMS: Params = {
+  targetWeight: 114,
+  adg: 0.95,
+  survivalCut: 0.95,
+  truckSize: 60,
+  firstRate: 0.1,
+  curve: [2, 3, 4, 4, 2],
+  lastLoads: 2,
+};

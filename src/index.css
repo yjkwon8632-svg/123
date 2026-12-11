@@ -160,3 +160,9 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .month-inp { min-height: 36px; width: 9.5rem; padding: 4px 8px; font-size: 14px; }
 .monthsum { background: var(--mint); color: #0b0b0b; border-radius: 16px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
 .refwk { display: table; margin: 3px auto 0; }
+
+/* 출하계획 자동/직접 */
+.chip-auto, .chip-manual { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.chip-auto { background: var(--green-soft); color: var(--green); }
+.chip-manual { background: light-dark(#fff1d6, #3d2e10); color: light-dark(#9a5b00, #f0b54d); }
+.tbl td.cell.auto .inp { color: var(--green); font-weight: 600; background: light-dark(#effbf4, #0f2b1d); }

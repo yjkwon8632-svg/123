@@ -21,7 +21,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
     const next7 = Array.from({ length: 7 }, (_, i) => addDays(now, i));
     const planByDay = next7.map((day) => ({
       day,
-      count: lots.flatMap((l) => l.plans).filter((p) => p.date === day).reduce((s, p) => s + p.count, 0),
+      count: rows.flatMap((r) => r.x.plans).filter((p) => p.date === day).reduce((s, p) => s + p.count, 0),
     }));
     const byFarm = new Map<string, number>();
     for (const r of active) byFarm.set(r.l.farm, (byFarm.get(r.l.farm) || 0) + r.x.stock);
