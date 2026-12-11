@@ -225,3 +225,6 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .vaxrow.week { background: var(--green-soft); }
 .vaxrow.week .vaxtag { background: var(--green); color: #fff; }
 .vaxrow.nodate .vaxtag { background: transparent; }
+.vaxrow { gap: 6px; padding: 6px 8px; }
+.vaxrow .vaxname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vaxrow .vaxtag { white-space: nowrap; min-width: 0; }

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useStore } from '../lib/store';
-import { derive, lotLabel, n0, nextShipLabel, pct } from '../lib/calc';
+import { derive, groupLabel, n0, nextShipLabel, pct } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
 import { BarList, Card, Kpi } from './ui';
 import { VAX, dueLabel, pendingVax, type VaxStatus } from '../lib/vax';
@@ -90,7 +90,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
           <table className="tbl stack">
             <thead>
               <tr>
-                <th>농가 · 동</th><th>전입일</th><th className="r">일령</th><th className="r">현재고</th><th className="r">육성율</th><th>첫출하 예상</th><th className="r">출하예상</th><th>다음 출하</th>
+                <th>농장-구간</th><th>전입일</th><th className="r">일령</th><th className="r">현재고</th><th className="r">육성율</th><th>첫출하 예상</th><th className="r">출하예상</th><th>다음 출하</th>
               </tr>
             </thead>
             <tbody>
@@ -98,7 +98,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
                 const dd = diffDays(now, x.firstShip);
                 return (
                   <tr key={l.id} onClick={() => openLot(l.id)} className="cursor-pointer">
-                    <td className="font-medium">{lotLabel(l)}</td>
+                    <td className="font-medium">{groupLabel(l)}{l.barn && <span className="ml-1 text-[12px] font-normal text-[var(--muted)]">{l.barn}동</span>}</td>
                     <td>{ymd(l.inDate)}</td>
                     <td className="r num">{x.age}</td>
                     <td className="r num">{n0(x.stock)}</td>
@@ -144,9 +144,9 @@ function VaxWeek({ rows, now, openLot }: { rows: { l: import('../types').LotRec;
               <ul className="flex max-h-[420px] flex-col gap-1 overflow-y-auto pr-1">
                 {list.map((r) => (
                   <li key={r.l.id}>
-                    <button className={`vaxrow ${r.status}`} onClick={() => openLot(r.l.id)} title={`${r.l.farm} ${r.l.barn} · 전입 ${ymd(r.l.inDate)}${r.due ? ` · 예정 ${dueLabel(v.key, r.l.inDate)}` : ''}`}>
-                      <span className="font-semibold">{lotLabel(r.l)}</span>
-                      <span className="ml-auto num">{r.due ? `${md(r.due)}(${weekday(r.due)})` : `전입 ${md(r.l.inDate)}`}</span>
+                    <button className={`vaxrow ${r.status}`} onClick={() => openLot(r.l.id)} title={`${groupLabel(r.l)}${r.l.barn ? ` ${r.l.barn}동` : ''} · 전입 ${ymd(r.l.inDate)}${r.due ? ` · 예정 ${dueLabel(v.key, r.l.inDate)}` : ''}`}>
+                      <span className="vaxname font-semibold">{groupLabel(r.l)}</span>
+                      <span className="ml-auto num whitespace-nowrap">{r.due ? `${md(r.due)}(${weekday(r.due)})` : `전입 ${md(r.l.inDate)}`}</span>
                       <span className="vaxtag">{r.status === 'late' ? `${r.days}일 지남` : r.status === 'later' ? `D-${-r.days}` : label[r.status]}</span>
                     </button>
                   </li>

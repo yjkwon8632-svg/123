@@ -114,3 +114,9 @@ export const nextShipLabel = (x: Derived) => {
   const p = x.plans.find((q) => q.auto);
   return p ? `${md(p.date)}(${weekday(p.date)}) ${n0(p.count)}두` : '';
 };
+
+/** 농장명-구간명: 형제파주-2026-01 (그룹명이 없으면 농가 동) */
+export const groupLabel = (l: LotRec) => {
+  const g = shortGroup(l.groupName);
+  return g ? `${l.farm}-${g}` : lotLabel(l);
+};
