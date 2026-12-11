@@ -234,3 +234,17 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .modtab { padding: 6px 14px; border-radius: 9px; font-size: 15px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .modtab:hover { color: var(--ink); }
 .modtab-on { background: var(--mint); color: #0b0b0b; }
+/* 전체 화면 왼쪽 업무 탭 (세로) */
+.app { min-height: 100svh; }
+.side { border-bottom: 1px solid var(--line); background: var(--soft); padding: 10px 12px; }
+.side-title { display: none; }
+.side-nav { display: flex; gap: 4px; overflow-x: auto; }
+.sidetab { display: block; padding: 9px 14px; border-radius: 10px; font-size: 15px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.sidetab:hover { color: var(--ink); background: var(--hover); }
+.sidetab-on, .sidetab-on:hover { background: var(--mint); color: #0b0b0b; }
+@media (min-width: 900px) {
+  .app { display: grid; grid-template-columns: 168px minmax(0, 1fr); }
+  .side { position: sticky; top: 0; height: 100svh; border-bottom: 0; border-right: 1px solid var(--line); padding: 18px 12px; }
+  .side-title { display: block; padding: 0 14px 10px; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+  .side-nav { flex-direction: column; overflow: visible; }
+}

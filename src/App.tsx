@@ -51,14 +51,20 @@ function Shell() {
   const close = useCallback(() => setLotId(null), []);
 
   return (
-    <div className="min-h-svh">
+    <div className="app">
+      {/* 왼쪽 업무 탭: 새 업무는 아래로 계속 추가 */}
+      <aside className="side">
+        <div className="side-title">업무</div>
+        <nav className="side-nav" aria-label="업무">
+          {MODULES.map((m) => (
+            <a key={m.id} href={`#${m.home}`} className={`sidetab ${mod.id === m.id ? 'sidetab-on' : ''}`} aria-current={mod.id === m.id ? 'page' : undefined}>{m.label}</a>
+          ))}
+        </nav>
+      </aside>
+      <div className="app-main">
       <header className="topbar">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-          <nav className="modtabs" aria-label="업무">
-            {MODULES.map((m) => (
-              <a key={m.id} href={`#${m.home}`} className={`modtab ${mod.id === m.id ? 'modtab-on' : ''}`} aria-current={mod.id === m.id ? 'page' : undefined}>{m.label}</a>
-            ))}
-          </nav>
+          <span className="text-[17px] font-bold">{mod.label}</span>
           {mod.views.length > 1 && (
             <nav className="scroll order-3 flex w-full gap-1 sm:order-none sm:w-auto" aria-label="화면">
               {VIEWS.filter((v) => (mod.views as readonly string[]).includes(v.id)).map((v) => (
@@ -88,6 +94,8 @@ function Shell() {
           : view === 'plan' ? <PlanBoard openLot={setLotId} />
           : <EntryPage openLot={setLotId} />}
       </main>
+
+      </div>
 
       {lotId && <LotDrawer id={lotId} onClose={close} />}
 
