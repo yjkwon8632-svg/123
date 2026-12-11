@@ -62,14 +62,24 @@ export function autoPlan(lot: LotRec, d: { stock: number; expected: number; firs
     amt.set(tail, rest);
   }
 
-  return keys
-    .filter((k) => amt.get(k)! > 0)
-    .map((k) => {
-      const date = addDays(anchor, (k - 1) * 7);
-      const count = amt.get(k)!;
-      return { id: `auto-${k}`, date: date < now ? now : date, count, auto: true, slot: k, loads: Math.max(1, Math.round(count / truck)) };
-    });
+  // 출하는 월~금: 주말에 걸리면 월요일로. 같은 주에 둘이 겹치면 합침
+  const out: PlanEntry[] = [];
+  for (const k of keys.filter((k) => amt.get(k)! > 0)) {
+    const raw = addDays(anchor, (k - 1) * 7);
+    const date = workday(raw < now ? now : raw);
+    const count = amt.get(k)!;
+    const prevE = out[out.length - 1];
+    if (prevE && weekStart(prevE.date) === weekStart(date)) { prevE.count += count; prevE.loads = Math.max(1, Math.round(prevE.count / truck)); continue; }
+    out.push({ id: `auto-${k}`, date, count, auto: true, slot: k, loads: Math.max(1, Math.round(count / truck)) });
+  }
+  return out;
 }
+
+/** 토·일이면 다음 월요일 */
+export const workday = (s: string) => {
+  const wd = new Date(`${s}T00:00:00`).getDay();
+  return wd === 6 ? addDays(s, 2) : wd === 0 ? addDays(s, 1) : s;
+};
 
 /** total 을 from 주차 ~ slots 주차에 비율대로 나눔. 막탕은 cap 이내 */
 function spread(amt: Map<number, number>, total: number, from: number, curve: number[], slots: number, cap: number) {

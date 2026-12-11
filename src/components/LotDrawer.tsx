@@ -197,7 +197,7 @@ function PlanSection({ lot }: { lot: LotRec }) {
         <ul className="mt-2 divide-y divide-[var(--line)] rounded-lg border border-[var(--line)]">
           {plans.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 text-sm">
-              <span className="min-w-28">출하 {p.slot}주차</span>
+              <span className="min-w-28">출하 {p.slot}주차{p === plans[plans.length - 1] ? " (막탕)" : ""}</span>
               <span className="min-w-24">{md(p.date)}({weekday(p.date)})</span>
               <span className="num font-semibold text-[var(--green)]">{n0(p.count)}두</span>
               <span className="flex-1 text-[13px] text-[var(--muted)]">약 {p.loads}차</span>
