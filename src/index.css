@@ -229,3 +229,8 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .vaxrow .vaxname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vaxrow .vaxtag { white-space: nowrap; min-width: 0; }
 .delaytag { display: inline-block; padding: 1px 10px; border-radius: 999px; background: #d64541; color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap; }
+/* 왼쪽 업무 탭 */
+.modtabs { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); }
+.modtab { padding: 6px 14px; border-radius: 9px; font-size: 15px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.modtab:hover { color: var(--ink); }
+.modtab-on { background: var(--mint); color: #0b0b0b; }

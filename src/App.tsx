@@ -6,12 +6,19 @@ import { LotsPage } from './components/LotsPage';
 import { PlanBoard } from './components/PlanBoard';
 import { EntryPage } from './components/EntryPage';
 import { LotDrawer } from './components/LotDrawer';
+import { ConfirmPage } from './components/ConfirmPage';
 
 const VIEWS = [
   { id: 'overview', label: '개요' },
   { id: 'lots', label: '사육현황' },
-  { id: 'plan', label: '출하계획' },
+  { id: 'plan', label: '출하 예정' },
   { id: 'entry', label: '입력' },
+  { id: 'confirm', label: '차주 출하계획' }, // 출하계획 모듈
+] as const;
+/** 왼쪽 큰 탭(업무). 사육현황 업무 안에 개요·사육현황·출하 예정·입력 */
+const MODULES = [
+  { id: 'farm', label: '사육현황', views: ['overview', 'lots', 'plan', 'entry'], home: 'overview' },
+  { id: 'ship', label: '출하계획', views: ['confirm'], home: 'confirm' },
 ] as const;
 type View = (typeof VIEWS)[number]['id'];
 
@@ -39,6 +46,7 @@ function Shell() {
     window.addEventListener('hashchange', f);
     return () => window.removeEventListener('hashchange', f);
   }, []);
+  const mod = MODULES.find((m) => (m.views as readonly string[]).includes(view)) ?? MODULES[0];
   const go = useCallback((v: string) => { location.hash = v; window.scrollTo(0, 0); }, []);
   const close = useCallback(() => setLotId(null), []);
 
@@ -46,14 +54,18 @@ function Shell() {
     <div className="min-h-svh">
       <header className="topbar">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2">
-            <span className="text-[15px] font-bold">사육현황</span>
-          </div>
-          <nav className="scroll order-3 flex w-full gap-1 sm:order-none sm:w-auto" aria-label="화면">
-            {VIEWS.map((v) => (
-              <a key={v.id} href={`#${v.id}`} className={`tab ${view === v.id ? 'tab-on' : ''}`} aria-current={view === v.id ? 'page' : undefined}>{v.label}</a>
+          <nav className="modtabs" aria-label="업무">
+            {MODULES.map((m) => (
+              <a key={m.id} href={`#${m.home}`} className={`modtab ${mod.id === m.id ? 'modtab-on' : ''}`} aria-current={mod.id === m.id ? 'page' : undefined}>{m.label}</a>
             ))}
           </nav>
+          {mod.views.length > 1 && (
+            <nav className="scroll order-3 flex w-full gap-1 sm:order-none sm:w-auto" aria-label="화면">
+              {VIEWS.filter((v) => (mod.views as readonly string[]).includes(v.id)).map((v) => (
+                <a key={v.id} href={`#${v.id}`} className={`tab ${view === v.id ? 'tab-on' : ''}`} aria-current={view === v.id ? 'page' : undefined}>{v.label}</a>
+              ))}
+            </nav>
+          )}
           <div className="ml-auto flex items-center gap-3 text-[13px]">
             <span className="flex items-center gap-1.5" title={CONN[conn].text}><span className={`dot ${CONN[conn].cls}`} /><span className="hidden md:inline">{CONN[conn].text}</span></span>
             <input className="inp inp-sm w-28" placeholder="입력자 이름" value={user} onChange={(e) => setUser(e.target.value)} aria-label="입력자 이름" />
@@ -62,7 +74,7 @@ function Shell() {
       </header>
 
       <main className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6">
-        {!loaded ? (
+        {view === 'confirm' ? <ConfirmPage /> : !loaded ? (
           <p className="py-20 text-center text-[var(--muted)]">데이터를 불러오는 중…</p>
         ) : !lots.length ? (
           <div className="card py-16 text-center">

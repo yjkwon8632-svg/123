@@ -56,7 +56,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
           </div>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-dark" onClick={() => go('entry')}>손실·출하 입력</button>
-            <button className="btn btn-line" onClick={() => go('plan')}>출하계획 보기</button>
+            <button className="btn btn-line" onClick={() => go('plan')}>출하 예정 보기</button>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -72,7 +72,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
       <VaxWeek rows={d.rows} now={now} openLot={openLot} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Card title="향후 7일 출하계획" right={<button className="link" onClick={() => go('plan')}>계획 편집 →</button>}>
+        <Card title="향후 7일 출하계획" right={<button className="link" onClick={() => go('plan')}>주별 보기 →</button>}>
           <div className="grid grid-cols-7 items-end gap-2" style={{ height: 170 }}>
             {d.planByDay.map((p) => (
               <div key={p.day} className="flex h-full flex-col items-center justify-end gap-1" title={`${md(p.day)}(${weekday(p.day)}) ${p.count}두`}>

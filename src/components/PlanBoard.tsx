@@ -40,7 +40,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[clamp(26px,4vw,36px)] leading-tight font-bold">출하 계획</h1>
+        <h1 className="text-[clamp(26px,4vw,36px)] leading-tight font-bold">출하 예정 (자동 계산)</h1>
         <p className="text-sm text-[var(--muted)]">
           입력하지 않아도 <b>자동으로 계산</b>됩니다. 첫출하({params.targetWeight}kg) 주부터 {1 + params.curve.length}주 동안 출하합니다.
           1주차는 재고의 {Math.round(params.firstRate * 100)}%({truck / 2}두 미만이면 한 주 미룸), 그다음 주부터 남은 두수를 {params.curve.join(':')}로 나누고,
