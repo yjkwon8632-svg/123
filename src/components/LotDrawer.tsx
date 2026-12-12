@@ -113,7 +113,7 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
                   <CommitInput type="month" className="w-44" value={/^\d{4}-\d{2}$/.test(lot.settleMonth) ? lot.settleMonth : ''} onCommit={(v) => set({ settleMonth: v })} />
                 </label>
               </div>
-              <ConfirmButton onConfirm={() => { removeLot(lot.id).catch(() => {}); onClose(); }}>이 로트 삭제</ConfirmButton>
+              <ConfirmButton onConfirm={() => { removeLot(lot.id).catch(() => {}); onClose(); }}>이 구간 삭제</ConfirmButton>
             </div>
             <p className="mt-3 text-[12px] text-[var(--muted)]">마지막 수정: {lot.updatedBy || '-'} · {lot.updatedAt ? new Date(lot.updatedAt).toLocaleString('ko-KR') : '-'}</p>
           </section>

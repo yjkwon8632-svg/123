@@ -77,7 +77,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
             </tbody>
             <tfoot>
               <tr>
-                <td className="lotcol">합계 ({rows.length}개 로트)</td>
+                <td className="lotcol">합계 ({rows.length}개 구간)</td>
                 <td className="num">{n0(rows.reduce((s, r) => s + r.x.expected, 0))}</td>
                 {weeks.map((w) => <td key={w} className="num">{n0(colTotal((p) => inWeek(p, w)))}</td>)}
               </tr>

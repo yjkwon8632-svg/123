@@ -51,7 +51,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
             <h1 className="mt-2 text-[clamp(30px,5vw,48px)] leading-[1.05] font-bold tracking-tight">
               현재고 <span className="num">{n0(d.stock)}</span>두,
               <br />
-              {d.farms.length}개 농가 {d.active.length}개 로트 사육 중
+              {d.farms.length}개 농가 {d.active.length}개 구간 사육 중
             </h1>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -85,11 +85,11 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
         </Card>
 
         <Card title="농가별 현재고">
-          {d.farms.length ? <BarList rows={d.farms} unit="두" onPick={() => go('lots')} /> : <p className="text-sm text-[var(--muted)]">사육 중인 로트가 없습니다.</p>}
+          {d.farms.length ? <BarList rows={d.farms} unit="두" onPick={() => go('lots')} /> : <p className="text-sm text-[var(--muted)]">사육 중인 구간이 없습니다.</p>}
         </Card>
       </div>
 
-      <Card title="첫출하 예상일 순 — 사육 중인 로트" right={<button className="link" onClick={() => go('lots')}>전체 현황 →</button>}>
+      <Card title="첫출하 예상일 순 — 사육 중인 구간" right={<button className="link" onClick={() => go('lots')}>전체 현황 →</button>}>
         <div className="scroll">
           <table className="tbl stack">
             <thead>

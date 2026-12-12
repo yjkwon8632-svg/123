@@ -56,7 +56,7 @@ export function EntryPage({ openLot }: { openLot: (id: string) => void }) {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="손실 입력">
           <form className="grid grid-cols-2 gap-3" onSubmit={saveLoss}>
-            <Field label="로트" wide>
+            <Field label="구간" wide>
               <select className="inp" required value={loss.lot} onChange={(e) => setLoss({ ...loss, lot: e.target.value })}>
                 <option value="">선택하세요</option>{options}
               </select>
@@ -75,7 +75,7 @@ export function EntryPage({ openLot }: { openLot: (id: string) => void }) {
 
         <Card title="출하 실적 입력">
           <form className="grid grid-cols-2 gap-3" onSubmit={saveShip}>
-            <Field label="로트" wide>
+            <Field label="구간" wide>
               <select className="inp" required value={ship.lot} onChange={(e) => setShip({ ...ship, lot: e.target.value })}>
                 <option value="">선택하세요</option>{options}
               </select>
@@ -193,7 +193,7 @@ function ParamsCard() {
         <Field label="출하체중(kg)">{inp('t')}</Field>
         <Field label="일당증체(kg)">{inp('a')}</Field>
         <Field label="육성율 기준(%)">{inp('s')}</Field>
-        <p className="col-span-3 text-[13px] text-[var(--muted)]">첫출하 예상일 = 전입일 + (출하체중 − 평체) ÷ 일당증체. 출하 전 로트는 육성율이 기준을 넘으면 실정산 × 기준으로 출하예상두수를 잡습니다 (엑셀과 동일).</p>
+        <p className="col-span-3 text-[13px] text-[var(--muted)]">첫출하 예상일 = 전입일 + (출하체중 − 평체) ÷ 일당증체. 출하 전 구간은 육성율이 기준을 넘으면 실정산 × 기준으로 출하예상두수를 잡습니다 (엑셀과 동일).</p>
         <Field label="1차 상차 두수">{inp('k')}</Field>
         <Field label="1주차 출하(재고의 %)">{inp('f')}</Field>
         <Field label="막탕 최대 차수">{inp('l')}</Field>

@@ -166,7 +166,7 @@ function MonthSummary({ rows, month }: { rows: Row[]; month: string }) {
   const t = rows.reduce((a, { x }) => ({ net: a.net + x.net, loss: a.loss + x.loss, ship: a.ship + x.ship, stock: a.stock + Math.max(0, x.stock) }), { net: 0, loss: 0, ship: 0, stock: 0 });
   const done = rows.filter((r) => r.x.settled).length;
   const items = [
-    ['로트', `${rows.length}개`, `정산 완료 ${done} · 미완료 ${rows.length - done}`],
+    ['구간', `${rows.length}개`, `정산 완료 ${done} · 미완료 ${rows.length - done}`],
     ['실정산 두수', n0(t.net), '두'],
     ['출하', n0(t.ship), '두'],
     ['손실', n0(t.loss), `손실율 ${pct(t.net ? t.loss / t.net : 0)}`],
@@ -254,7 +254,7 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={weeksN + 8} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
+            {!rows.length && <tr><td colSpan={weeksN + 8} className="py-10 text-center text-[var(--muted)]">조건에 맞는 구간이 없습니다.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
@@ -342,7 +342,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <SettleCell l={l} />
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={21} className="py-10 text-center text-[var(--muted)]">조건에 맞는 로트가 없습니다.</td></tr>}
+            {!rows.length && <tr><td colSpan={21} className="py-10 text-center text-[var(--muted)]">조건에 맞는 구간이 없습니다.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>

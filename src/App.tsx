@@ -87,7 +87,7 @@ function Shell() {
           <p className="py-20 text-center text-[var(--muted)]">데이터를 불러오는 중…</p>
         ) : !lots.length ? (
           <div className="card py-16 text-center">
-            <p className="text-lg font-semibold">아직 등록된 로트가 없습니다.</p>
+            <p className="text-lg font-semibold">아직 등록된 구간이 없습니다.</p>
             <p className="mt-1 text-sm text-[var(--muted)]">‘입력’ 화면에서 신규 전입을 등록하세요.</p>
             {view !== 'entry' && <button className="btn btn-dark mt-4" onClick={() => go('entry')}>입력 화면으로</button>}
             {view === 'entry' && <div className="mt-6 text-left"><EntryPage openLot={setLotId} /></div>}

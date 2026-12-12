@@ -147,12 +147,9 @@ export const emptyWeek = (week: string): ShipWeek => ({
 export interface RawPlan {
   ym: string;
   cells: Record<string, Record<string, number>>;
-  /** 회사에 제출(확정)하면 더 고칠 수 없음 */
-  submitted?: boolean;
-  submittedAt?: string;
-  submittedBy?: string;
-  /** 제출할 때의 클로드 계산 (나중에 정확도 비교용) */
+  /** 클로드 계획: 만들 때의 사육현황으로 한 번 계산해 고정 (사육현황이 바뀌어도 그대로) */
   calcSnap?: Record<string, Record<string, number>>;
+  calcAt?: string;
   updatedAt: string;
   updatedBy: string;
 }
