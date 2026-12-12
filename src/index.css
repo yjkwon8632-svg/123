@@ -347,3 +347,12 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .rp-mbox { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; }
 .rawplan td.cell .inp:disabled { background: transparent; color: inherit; -webkit-text-fill-color: currentColor; opacity: 1; }
 .rawplan .rp-tag { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.6); margin-left: 4px; }
+/* 출하실적 */
+.results tr.day-first td { border-top: 2px solid var(--line); }
+.results tr.dup td { opacity: .55; }
+.photo-drop { display: block; border: 2px dashed var(--line); border-radius: 14px; padding: 18px; text-align: center; cursor: pointer; font-weight: 600; }
+.photo-drop input { display: none; }
+.photo-thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+.photo-thumbs img { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.results th.w-day { width: 86px; }
+.results td.cell .inp { padding-left: 4px; padding-right: 4px; }

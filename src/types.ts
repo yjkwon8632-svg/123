@@ -153,3 +153,24 @@ export interface RawPlan {
   updatedAt: string;
   updatedBy: string;
 }
+
+/* ---------- 출하실적 업무 ---------- */
+/** 출하 한 차 (계량증명서 · 출고확인서 한 장) */
+export interface ShipResult {
+  id: string;
+  date: string; // 출하일
+  etc: string; // 전산 · 기타
+  farm: string; // 농장
+  head: number | null; // 두수
+  weight: number | null; // 중량(kg)
+  driver: string; // 출하기사
+  plant: string; // 도축장(구매처)
+}
+
+/** 한 달 출하실적. id = YYYY-MM */
+export interface ResultMonth {
+  ym: string;
+  rows: ShipResult[];
+  updatedAt: string;
+  updatedBy: string;
+}

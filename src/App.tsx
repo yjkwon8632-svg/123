@@ -8,6 +8,7 @@ import { EntryPage } from './components/EntryPage';
 import { LotDrawer } from './components/LotDrawer';
 import { ConfirmPage } from './components/ConfirmPage';
 import { RawPlanPage } from './components/RawPlanPage';
+import { ResultsPage } from './components/ResultsPage';
 
 const VIEWS = [
   { id: 'overview', label: '개요' },
@@ -16,10 +17,12 @@ const VIEWS = [
   { id: 'entry', label: '입력' },
   { id: 'confirm', label: '주간 물류계획' }, // 출하계획 모듈
   { id: 'rawplan', label: '원료돈 수급계획' }, // 원료돈계획 모듈
+  { id: 'results', label: '출하실적' }, // 출하실적 모듈
 ] as const;
 /** 왼쪽 큰 탭(업무). 사육현황 업무 안에 개요·사육현황·출하 예정·입력 */
 const MODULES = [
   { id: 'farm', label: '사육현황', views: ['overview', 'lots', 'plan', 'entry'], home: 'overview' },
+  { id: 'results', label: '출하실적', views: ['results'], home: 'results' },
   { id: 'ship', label: '출하계획', views: ['confirm'], home: 'confirm' },
   { id: 'raw', label: '원료돈계획', views: ['rawplan'], home: 'rawplan' },
 ] as const;
@@ -83,7 +86,7 @@ function Shell() {
       </header>
 
       <main className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6">
-        {view === 'confirm' ? <ConfirmPage /> : view === 'rawplan' ? <RawPlanPage /> : !loaded ? (
+        {view === 'confirm' ? <ConfirmPage /> : view === 'rawplan' ? <RawPlanPage /> : view === 'results' ? <ResultsPage /> : !loaded ? (
           <p className="py-20 text-center text-[var(--muted)]">데이터를 불러오는 중…</p>
         ) : !lots.length ? (
           <div className="card py-16 text-center">
