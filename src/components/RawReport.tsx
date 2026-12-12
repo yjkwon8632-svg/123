@@ -146,13 +146,15 @@ const FILL = { sum: '#ffff00', team: '#fce4d6', base: '#ffffff' };
 
 function drawReport(r: Report) {
   const S = 2;
-  const LBL = 120;
-  const CW = 84;
+  const LBL = 190;
+  const CW = 142;
   const TW = LBL + CW * 5;
-  const GAP = 14;
-  const W0 = TW * 2 + GAP;
-  const ROW = 28;
-  const H0 = ROW * (r.week.lines.length + 1);
+  const GAP = 30;
+  const ROW = 52;
+  const FS = 26;
+  const tH = ROW * (r.week.lines.length + 1);
+  const W0 = TW;
+  const H0 = tH * 2 + GAP;
   const c = document.createElement('canvas');
   c.width = W0 * S;
   c.height = H0 * S;
@@ -160,37 +162,37 @@ function drawReport(r: Report) {
   g.scale(S, S);
   g.fillStyle = '#fff';
   g.fillRect(0, 0, W0, H0);
-  const text = (t: string, x: number, y: number, w: number, color = '#111', align: 'center' | 'right' = 'center', weight = 500) => {
-    g.font = `${weight} 13.5px ${FONT}`;
+  const text = (t: string, x: number, y: number, w: number, color = '#111', align: 'center' | 'right' = 'center', weight = 600) => {
+    g.font = `${weight} ${FS}px ${FONT}`;
     g.fillStyle = color;
     g.textBaseline = 'middle';
     g.textAlign = align;
-    g.fillText(t, align === 'center' ? x + w / 2 : x + w - 8, y + ROW / 2 + 0.5, w - 6);
+    g.fillText(t, align === 'center' ? x + w / 2 : x + w - 12, y + ROW / 2 + 1, w - 8);
   };
-  const table = (x0: number, b: Block, title: string, paren: boolean) => {
+  const table = (y0: number, b: Block, title: string, paren: boolean) => {
     g.fillStyle = title;
-    g.fillRect(x0, 0, LBL, ROW);
-    text(b.title, x0, 0, LBL, '#111', 'center', 700);
-    HEADS.forEach((h, i) => text(h, x0 + LBL + i * CW, 0, CW, '#111', 'center', 500));
+    g.fillRect(0, y0, LBL, ROW);
+    text(b.title, 0, y0, LBL, '#111', 'center', 800);
+    HEADS.forEach((h, i) => text(h, LBL + i * CW, y0, CW, '#111', 'center', 700));
     b.lines.forEach((l, j) => {
-      const y = ROW * (j + 1);
+      const y = y0 + ROW * (j + 1);
       g.fillStyle = FILL[l.kind];
-      g.fillRect(x0, y, TW, ROW);
-      text(l.label, x0, y, LBL);
+      g.fillRect(0, y, TW, ROW);
+      text(l.label, 0, y, LBL, '#111', 'center', l.kind === 'base' ? 600 : 800);
       const t = cells(l, paren);
       const neg = [false, false, false, (dReq(l.v) ?? 0) < 0, (dRaw(l.v) ?? 0) < 0];
-      t.forEach((s, i) => text(s, x0 + LBL + i * CW, y, CW, neg[i] ? '#e00000' : '#111', 'right'));
+      t.forEach((s, i) => text(s, LBL + i * CW, y, CW, neg[i] ? '#e00000' : '#111', 'right', l.kind === 'base' ? 600 : 800));
     });
     g.strokeStyle = '#7f7f7f';
-    g.lineWidth = 0.8;
-    for (let j = 0; j <= b.lines.length + 1; j++) { g.beginPath(); g.moveTo(x0, j * ROW + 0.5); g.lineTo(x0 + TW, j * ROW + 0.5); g.stroke(); }
-    for (let i = 0; i <= 6; i++) { const x = i === 0 ? x0 : x0 + LBL + (i - 1) * CW; g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, H0); g.stroke(); }
+    g.lineWidth = 1;
+    for (let j = 0; j <= b.lines.length + 1; j++) { g.beginPath(); g.moveTo(0, y0 + j * ROW + 0.5); g.lineTo(TW, y0 + j * ROW + 0.5); g.stroke(); }
+    for (let i = 0; i <= 6; i++) { const x = i === 0 ? 0 : LBL + (i - 1) * CW; g.beginPath(); g.moveTo(x + 0.5, y0); g.lineTo(x + 0.5, y0 + tH); g.stroke(); }
     g.strokeStyle = '#111';
-    g.lineWidth = 1.2;
-    g.strokeRect(x0 + 0.6, 0.6, TW - 1.2, H0 - 1.2);
+    g.lineWidth = 2;
+    g.strokeRect(1, y0 + 1, TW - 2, tH - 2);
   };
   table(0, r.week, '#a9d08e', false);
-  table(TW + GAP, r.cum, '#f4b084', true);
+  table(tH + GAP, r.cum, '#f4b084', true);
   return c;
 }
 

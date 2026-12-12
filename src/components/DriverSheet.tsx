@@ -31,26 +31,28 @@ function useDays(wk: ShipWeek) {
 
 const VEN_BG: Record<string, string> = { 농가축산: '#e2efda', 비앤피: '#fce4c4', 에이스푸드림: '#ddebf7' };
 
-/** 엑셀 「주간물류계획표」 모양 이미지: 왼쪽 출하 · 오른쪽 분양, 요일마다 줄 + 합계 줄 */
+/** 엑셀 「주간물류계획표」 모양 이미지: 출하 표 위 · 분양 표 아래 (태블릿·휴대폰에서 크게 보이게 세로로 쌓음) */
 function draw(wk: ShipWeek, truck: number): HTMLCanvasElement {
   const S = 2; // 선명하게 2배로 그림
-  const LW = 462; // 출하 표 폭
-  const GAP = 8;
-  const RX = LW + GAP; // 분양 표 시작
-  const W0 = RX + 460;
-  const TITLE = 40;
-  const SUB = 24;
-  const H1 = 18;
-  const H2 = 18;
-  const LINE = 19;
-  const SUM = 18;
-  const FOOT = 20;
+  const W0 = 900;
+  const FS = 24; // 본문 글씨
+  const TITLE = 66;
+  const SUB = 40;
+  const H1 = 34;
+  const H2 = 36;
+  const LINE = 46;
+  const SUM = 40;
+  const FOOT = 44;
+  const GAP = 26;
   const days = Array.from({ length: 7 }, (_, i) => addDays(wk.week, i));
   const ships = (d: string) => wk.rows.filter((r) => r.date === d && (r.farm || r.plan));
   const moves = (d: string) => wk.moves.filter((r) => r.date === d && (r.source || r.plan));
-  const lines = days.map((d) => Math.max(4, ships(d).length, moves(d).length));
-  const top = TITLE + SUB + H1 + H2;
-  const H0 = top + lines.reduce((s, n) => s + n * LINE + SUM, 0) + FOOT + 2;
+  const hasMoves = wk.moves.some((r) => r.source || r.plan);
+  // 줄 수: 적힌 줄만 (없는 날은 빈 줄 1)
+  const shipLines = days.map((d) => Math.max(1, ships(d).length));
+  const moveLines = days.map((d) => Math.max(1, moves(d).length));
+  const tableH = (ls: number[]) => H1 + H2 + ls.reduce((s, n) => s + n * LINE + SUM, 0) + FOOT;
+  const H0 = TITLE + SUB + tableH(shipLines) + (hasMoves ? GAP + tableH(moveLines) : 0) + 4;
 
   const c = document.createElement('canvas');
   c.width = W0 * S;
@@ -61,109 +63,106 @@ function draw(wk: ShipWeek, truck: number): HTMLCanvasElement {
   g.fillRect(0, 0, W0, H0);
 
   const text = (t: string, x: number, y: number, w: number, h: number, o: { size?: number; weight?: number; color?: string; align?: 'center' | 'right' | 'left' } = {}) => {
-    const { size = 11.5, weight = 700, color = '#111111', align = 'center' } = o;
+    const { size = FS, weight = 700, color = '#111111', align = 'center' } = o;
     g.font = `${weight} ${size}px ${FONT}`;
     g.fillStyle = color;
     g.textBaseline = 'middle';
     g.textAlign = align;
-    const tx = align === 'center' ? x + w / 2 : align === 'right' ? x + w - 6 : x + 5;
-    g.fillText(t, tx, y + h / 2 + 0.5, w - 4);
+    const tx = align === 'center' ? x + w / 2 : align === 'right' ? x + w - 10 : x + 8;
+    g.fillText(t, tx, y + h / 2 + 1, w - 6);
   };
   const fill = (x: number, y: number, w: number, h: number, color: string) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
   const hline = (x1: number, x2: number, y: number, dash = false, width = 1) => {
     g.strokeStyle = dash ? '#bdbdbd' : '#111111';
     g.lineWidth = width;
-    g.setLineDash(dash ? [2, 2] : []);
+    g.setLineDash(dash ? [3, 3] : []);
     g.beginPath(); g.moveTo(x1, y + 0.5); g.lineTo(x2, y + 0.5); g.stroke();
   };
   const vline = (x: number, y1: number, y2: number, dash = false, width = 1) => {
     g.strokeStyle = dash ? '#bdbdbd' : '#111111';
     g.lineWidth = width;
-    g.setLineDash(dash ? [2, 2] : []);
+    g.setLineDash(dash ? [3, 3] : []);
     g.beginPath(); g.moveTo(x + 0.5, y1); g.lineTo(x + 0.5, y2); g.stroke();
   };
-  const box = (x: number, y: number, w: number, h: number, width = 1.5) => {
+  const box = (x: number, y: number, w: number, h: number, width = 2) => {
     g.strokeStyle = '#111111'; g.lineWidth = width; g.setLineDash([]);
-    g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    g.strokeRect(x + 1, y + 1, w - 2, h - 2);
   };
 
-  // 제목
-  box(0, 0, W0, TITLE, 1.5);
-  text('※  주 간 물 류 계 획 표  ※', 0, 0, W0, TITLE, { size: 24, weight: 800 });
-  // 날짜 · 업체 색 안내
+  // 제목 · 날짜 · 업체 색 안내
+  box(0, 0, W0, TITLE, 2);
+  text('※  주 간 물 류 계 획 표  ※', 0, 0, W0, TITLE, { size: 38, weight: 800 });
   const sat = addDays(wk.week, 6);
-  text(`${wk.week} ~ ${sat}`, 0, TITLE, 230, SUB, { size: 10.5, weight: 700, color: '#333', align: 'left' });
-  text(`${wk.week} ~ ${sat}`, RX, TITLE, 230, SUB, { size: 10.5, weight: 700, color: '#333', align: 'left' });
+  text(`${wk.week} ~ ${sat}`, 0, TITLE, 330, SUB, { size: 20, color: '#333', align: 'left' });
   ['농가축산', '비앤피', '에이스푸드림'].forEach((v, k) => {
-    const lx = LW - 3 * 78 + k * 78;
-    fill(lx + 2, TITLE + 4, 74, SUB - 8, VEN_BG[v]);
-    text(v, lx + 2, TITLE + 4, 74, SUB - 8, { size: 9.5, weight: 700 });
+    const lw = 160;
+    const lx = W0 - 3 * (lw + 6) + k * (lw + 6);
+    fill(lx, TITLE + 6, lw, SUB - 12, VEN_BG[v]);
+    text(v, lx, TITLE + 6, lw, SUB - 12, { size: 18 });
   });
 
   type Col = { w: number; h: string };
-  const shipCols: Col[] = [{ w: 48, h: '일자' }, { w: 72, h: '농 가' }, { w: 66, h: '두수' }, { w: 70, h: '출하처' }, { w: 80, h: '기타(업체)' }, { w: 126, h: '참고' }];
-  const moveCols: Col[] = [{ w: 50, h: '일자' }, { w: 72, h: '자돈농장' }, { w: 52, h: '두수' }, { w: 72, h: '비육농장' }, { w: 80, h: '기타' }, { w: 134, h: '참고' }];
-
-  const table = (x0: number, cols: Col[], title: string, cells: (d: string) => { v: string[]; bg?: string; red?: boolean[] }[]) => {
-    const xs = cols.reduce<number[]>((a, c) => [...a, a[a.length - 1] + c.w], [x0]);
-    const tw = xs[xs.length - 1] - x0;
-    const y0 = TITLE + SUB;
-    // 머리
-    text('일자', xs[0], y0, cols[0].w, H1 + H2, { size: 11.5 });
-    text(title, xs[1], y0, tw - cols[0].w, H1, { size: 12.5, weight: 800 });
-    hline(xs[1], x0 + tw, y0 + H1, true);
-    cols.slice(1).forEach((c, k) => text(c.h, xs[k + 1], y0 + H1, c.w, H2, { size: 11 }));
+  const table = (y0: number, cols: Col[], title: string, ls: number[], cells: (d: string) => { v: string[]; bg?: string; red?: boolean[] }[]) => {
+    const xs = cols.reduce<number[]>((a, col) => [...a, a[a.length - 1] + col.w], [0]);
+    const tw = xs[xs.length - 1];
+    text('일자', xs[0], y0, cols[0].w, H1 + H2, { size: 22 });
+    text(title, xs[1], y0, tw - cols[0].w, H1, { size: 24, weight: 800 });
+    hline(xs[1], tw, y0 + H1, true);
+    cols.slice(1).forEach((col, k) => text(col.h, xs[k + 1], y0 + H1, col.w, H2, { size: 20 }));
     for (let k = 2; k < cols.length; k++) vline(xs[k], y0 + H1, y0 + H1 + H2);
-    hline(x0, x0 + tw, top, false, 1.5);
+    const top = y0 + H1 + H2;
+    hline(0, tw, top, false, 2);
 
     let y = top;
+    let all = 0;
     days.forEach((d, di) => {
-      const n = lines[di];
+      const n = ls[di];
       const rs = cells(d);
       for (let j = 0; j < n; j++) {
         const r = rs[j];
         const ly = y + j * LINE;
         if (r?.bg) fill(xs[1], ly, tw - cols[0].w, LINE, r.bg);
-        if (r) r.v.forEach((t, k) => t && text(t, xs[k + 1], ly, cols[k + 1].w, LINE, { size: 11.5, color: r.red?.[k] ? '#e00000' : '#111111' }));
-        if (j > 0) hline(xs[1], x0 + tw, ly, true);
+        if (r) r.v.forEach((t, k) => t && text(t, xs[k + 1], ly, cols[k + 1].w, LINE, { color: r.red?.[k] ? '#e00000' : '#111111', align: k === 1 ? 'right' : 'center' }));
+        if (j > 0) hline(xs[1], tw, ly, true);
       }
-      // 일자 칸
-      const dn = DAYS[new Date(`${d}T00:00:00`).getDay()];
       const weekend = di === 0 || di === 6;
-      text(dn, xs[0], y + (n * LINE) / 2 - 15, cols[0].w, 15, { size: 12, color: weekend ? '#d62d20' : '#111111' });
-      text(`${Number(d.slice(8, 10))}일`, xs[0], y + (n * LINE) / 2, cols[0].w, 15, { size: 11.5 });
+      const dn = DAYS[new Date(`${d}T00:00:00`).getDay()];
+      text(`${dn} ${Number(d.slice(8, 10))}일`, xs[0], y, cols[0].w, n * LINE, { size: 22, color: weekend ? '#d62d20' : '#111111' });
       for (let k = 2; k < cols.length; k++) vline(xs[k], y, y + n * LINE, true);
       y += n * LINE;
-      // 합계 줄
       const total = rs.reduce((s, r) => s + (Number(r.v[1]) || 0), 0);
-      fill(x0, y, tw, SUM, '#d9d9d9');
+      all += total;
+      fill(0, y, tw, SUM, '#d9d9d9');
       fill(xs[2], y, cols[2].w, SUM, '#ffffff');
-      text('합계', xs[0], y, cols[0].w, SUM, { size: 11 });
-      text(total ? total.toLocaleString() : '-', xs[2], y, cols[2].w, SUM, { size: 11.5, align: total ? 'right' : 'center' });
-      hline(x0, x0 + tw, y, false, 1);
+      text('합계', xs[0], y, cols[0].w, SUM, { size: 20 });
+      text(total ? total.toLocaleString() : '-', xs[2], y, cols[2].w, SUM, { size: 22, align: total ? 'right' : 'center' });
+      hline(0, tw, y, false, 1);
       y += SUM;
-      hline(x0, x0 + tw, y, false, 1.5);
+      hline(0, tw, y, false, 2);
     });
-    // 출하계
-    const all = days.reduce((s, d) => s + cells(d).reduce((a, r) => a + (Number(r.v[1]) || 0), 0), 0);
-    fill(x0, y, tw, FOOT, '#d9d9d9');
+    fill(0, y, tw, FOOT, '#d9d9d9');
     fill(xs[2], y, cols[2].w, FOOT, '#ffffff');
-    text('출하계', xs[1], y, cols[1].w, FOOT, { size: 11.5 });
-    text(all ? all.toLocaleString() : '-', xs[2], y, cols[2].w, FOOT, { size: 12, align: 'right' });
+    text('출하계', xs[1], y, cols[1].w, FOOT, { size: 24, weight: 800 });
+    text(all ? all.toLocaleString() : '-', xs[2], y, cols[2].w, FOOT, { size: 26, weight: 800, align: 'right' });
     vline(xs[1], top, y, false, 1);
-    box(x0, y0, tw, y + FOOT - y0 + 1, 1.5);
+    box(0, y0, tw, y + FOOT - y0, 2);
+    return y + FOOT;
   };
 
-  table(0, shipCols, '출          하', (d) =>
+  const shipCols: Col[] = [{ w: 116, h: '일자' }, { w: 180, h: '농 가' }, { w: 96, h: '두수' }, { w: 96, h: '출하처' }, { w: 176, h: '업체' }, { w: 236, h: '참고' }];
+  const moveCols: Col[] = [{ w: 116, h: '일자' }, { w: 170, h: '자돈농장' }, { w: 106, h: '두수' }, { w: 170, h: '비육농장' }, { w: 120, h: '기타' }, { w: 218, h: '참고' }];
+  const end = table(TITLE + SUB, shipCols, '출      하', shipLines, (d) =>
     ships(d).map((r) => ({
       v: [r.farm, r.plan != null ? String(r.plan) : '', r.dest, r.vendor, r.note],
       bg: VEN_BG[r.vendor],
       red: [false, r.plan != null && r.plan !== truck, false, false, r.note.includes('막탕')],
     })),
   );
-  table(RX, moveCols, '분          양', (d) =>
-    moves(d).map((r) => ({ v: [r.source, r.plan != null ? String(r.plan) : '', r.farm, r.barn, r.note] })),
-  );
+  if (hasMoves) {
+    table(end + GAP, moveCols, '분      양', moveLines, (d) =>
+      moves(d).map((r) => ({ v: [r.source, r.plan != null ? String(r.plan) : '', r.farm, r.barn, r.note] })),
+    );
+  }
   return c;
 }
 
