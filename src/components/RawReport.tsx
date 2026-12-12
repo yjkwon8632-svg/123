@@ -121,7 +121,7 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
         왼쪽 주 표의 원료돈·요청·확정에 바로 입력합니다. 경기북부(외)는 위 출하계획과 같은 칸이고, 확정이 비어 있으면 인천 출하 합계가 흐리게 보입니다.
         대비 = 확정 − 요청/원료돈. 누계는 이 달 1주부터 {r.n}주까지 합계입니다. 1팀 합계 = 음성(동복) + 음성(신) + 경기북부(외).
       </p>
-      {img && <ReportImage r={r} onClose={() => setImg(false)} />}
+      {img && <ReportImage title={`원료돈 보고용 표 · ${r.week.title}`} file={`원료돈_${r.week.title}.png`} make={() => drawReport(r)} tsv={asTsv(r)} onClose={() => setImg(false)} />}
       {plan && <MonthPlan ym={weekName(sun).ym} cur={sun} onPick={(s) => { setSun(s); setPlan(false); }} onClose={() => setPlan(false)} />}
     </Card>
   );
@@ -154,23 +154,31 @@ function ReportTable({ block, tone, edit }: { block: Block; tone: 'wk' | 'cum'; 
 }
 
 /** 금요일 보고용: 엑셀에 붙여넣는 표(탭 구분), 주 · 누계 나란히 */
-function asTsv(r: Report) {
-  const head = [r.week.title, ...HEADS, '', r.cum.title, ...HEADS].join('\t');
-  const body = r.week.lines.map((l, i) => [l.label, ...cells(l), '', r.cum.lines[i].label, ...cells(r.cum.lines[i])].join('\t'));
+function blocksTsv(bs: Block[]) {
+  const head = bs.map((b) => [b.title, ...HEADS].join('\t')).join('\t\t');
+  const body = bs[0].lines.map((_, i) => bs.map((b) => [b.lines[i].label, ...cells(b.lines[i])].join('\t')).join('\t\t'));
   return [head, ...body].join('\n');
 }
+const asTsv = (r: Report) => blocksTsv([r.week, r.cum]);
 
 const FILL = { sum: '#ffff00', team: '#fce4d6', base: '#ffffff' };
 
-function drawReport(r: Report) {
+const WK_FILL = '#a9d08e';
+const CUM_FILL = '#f4b084';
+
+/** 보고 표 여러 개를 한 줄에 perRow 개씩 그림 */
+function drawBlocks(items: { b: Block; fill: string }[], perRow: number) {
   const S = 2;
   const LBL = 150;
   const CW = 96;
   const TW = LBL + CW * 5;
   const GAP = 16;
-  const W0 = TW * 2 + GAP;
   const ROW = 40;
-  const H0 = ROW * (r.week.lines.length + 1);
+  const TH = ROW * (items[0].b.lines.length + 1);
+  const cols = Math.min(perRow, items.length);
+  const rows = Math.ceil(items.length / perRow);
+  const W0 = TW * cols + GAP * (cols - 1);
+  const H0 = TH * rows + GAP * (rows - 1);
   const c = document.createElement('canvas');
   c.width = W0 * S;
   c.height = H0 * S;
@@ -185,13 +193,13 @@ function drawReport(r: Report) {
     g.textAlign = align;
     g.fillText(t, align === 'center' ? x + w / 2 : x + w - 9, y + ROW / 2 + 1, w - 6);
   };
-  const table = (x0: number, b: Block, title: string) => {
+  const table = (x0: number, y0: number, b: Block, title: string) => {
     g.fillStyle = title;
-    g.fillRect(x0, 0, LBL, ROW);
-    text(b.title, x0, 0, LBL, '#111', 'center', 800);
-    HEADS.forEach((h, i) => text(h, x0 + LBL + i * CW, 0, CW, '#111', 'center', 700, 18));
+    g.fillRect(x0, y0, LBL, ROW);
+    text(b.title, x0, y0, LBL, '#111', 'center', 800);
+    HEADS.forEach((h, i) => text(h, x0 + LBL + i * CW, y0, CW, '#111', 'center', 700, 18));
     b.lines.forEach((l, j) => {
-      const y = ROW * (j + 1);
+      const y = y0 + ROW * (j + 1);
       g.fillStyle = FILL[l.kind];
       g.fillRect(x0, y, TW, ROW);
       text(l.label, x0, y, LBL, '#111', 'center', l.kind === 'base' ? 600 : 800);
@@ -201,18 +209,19 @@ function drawReport(r: Report) {
     });
     g.strokeStyle = '#7f7f7f';
     g.lineWidth = 0.8;
-    for (let j = 0; j <= b.lines.length + 1; j++) { g.beginPath(); g.moveTo(x0, j * ROW + 0.5); g.lineTo(x0 + TW, j * ROW + 0.5); g.stroke(); }
-    for (let i = 0; i <= 6; i++) { const x = i === 0 ? x0 : x0 + LBL + (i - 1) * CW; g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, H0); g.stroke(); }
+    for (let j = 0; j <= b.lines.length + 1; j++) { g.beginPath(); g.moveTo(x0, y0 + j * ROW + 0.5); g.lineTo(x0 + TW, y0 + j * ROW + 0.5); g.stroke(); }
+    for (let i = 0; i <= 6; i++) { const x = i === 0 ? x0 : x0 + LBL + (i - 1) * CW; g.beginPath(); g.moveTo(x + 0.5, y0); g.lineTo(x + 0.5, y0 + TH); g.stroke(); }
     g.strokeStyle = '#111';
     g.lineWidth = 1.2;
-    g.strokeRect(x0 + 0.6, 0.6, TW - 1.2, H0 - 1.2);
+    g.strokeRect(x0 + 0.6, y0 + 0.6, TW - 1.2, TH - 1.2);
   };
-  table(0, r.week, '#a9d08e');
-  table(TW + GAP, r.cum, '#f4b084');
+  items.forEach((it, i) => table((i % perRow) * (TW + GAP), Math.floor(i / perRow) * (TH + GAP), it.b, it.fill));
   return c;
 }
 
-function ReportImage({ r, onClose }: { r: Report; onClose: () => void }) {
+const drawReport = (r: Report) => drawBlocks([{ b: r.week, fill: WK_FILL }, { b: r.cum, fill: CUM_FILL }], 2);
+
+function ReportImage({ title, file, make, tsv, onClose }: { title: string; file: string; make: () => HTMLCanvasElement; tsv: string; onClose: () => void }) {
   const { notify } = useStore();
   const [url, setUrl] = useState('');
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -221,27 +230,27 @@ function ReportImage({ r, onClose }: { r: Report; onClose: () => void }) {
     (async () => {
       try { await Promise.race([document.fonts.load(`500 14px ${FONT}`, '원료돈'), new Promise((ok) => setTimeout(ok, 1500))]); } catch { /* 기본 글꼴 */ }
       if (!live) return;
-      const c = drawReport(r);
+      const c = make();
       setCanvas(c);
       setUrl(c.toDataURL('image/png'));
     })();
     return () => { live = false; };
-  }, [r]);
+  }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
   }, [onClose]);
   const copyTsv = async () => {
-    try { await navigator.clipboard.writeText(asTsv(r)); notify('표를 복사했습니다. 엑셀·메일에 붙여넣기 하세요.'); } catch { notify('이 화면에서는 복사가 막혀 있습니다. 이미지를 저장해서 보내세요.', 'err'); }
+    try { await navigator.clipboard.writeText(tsv); notify('표를 복사했습니다. 엑셀·메일에 붙여넣기 하세요.'); } catch { notify('이 화면에서는 복사가 막혀 있습니다. 이미지를 저장해서 보내세요.', 'err'); }
   };
   const save = async () => {
-    const res = await saveImage(canvas!, `원료돈_${r.week.title}.png`);
+    const res = await saveImage(canvas!, file);
     if (res === 'no') {
       // claude.ai 밖(개발 화면 등): 브라우저 내려받기
       const a = document.createElement('a');
       a.href = url;
-      a.download = `원료돈_${r.week.title}.png`;
+      a.download = file;
       a.click();
       return;
     }
@@ -258,17 +267,17 @@ function ReportImage({ r, onClose }: { r: Report; onClose: () => void }) {
     }
   };
   return (
-    <div className="sheet-back" onClick={onClose} role="dialog" aria-modal="true" aria-label="원료돈 보고용 표">
+    <div className="sheet-back" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-bar">
-          <b className="mr-auto">원료돈 보고용 표 · {r.week.title}</b>
+          <b className="mr-auto">{title}</b>
           <button className="btn btn-dark btn-sm" onClick={save} disabled={!canvas}>이미지 저장</button>
           <button className="btn btn-line btn-sm" onClick={copyImage} disabled={!canvas}>이미지 복사</button>
           <button className="btn btn-line btn-sm" onClick={copyTsv}>표 복사(엑셀)</button>
           <button className="btn btn-ghost btn-sm" onClick={onClose}>닫기</button>
         </div>
         <p className="px-4 pb-2 text-[12px] text-[var(--muted)]">「이미지 저장」 후 카카오톡 대화방에서 ＋ → 앨범으로 보내세요. 저장이 안 되면 그림을 눌러 크게 띄운 뒤 화면 캡처하세요.</p>
-        <div className="sheet-img">{url ? <img src={url} onClick={() => setBig(true)} title="눌러서 크게 보기" alt={asTsv(r)} /> : <p className="p-10 text-center">만드는 중…</p>}</div>
+        <div className="sheet-img">{url ? <img src={url} onClick={() => setBig(true)} title="눌러서 크게 보기" alt={tsv} /> : <p className="p-10 text-center">만드는 중…</p>}</div>
       </div>
       {big && url && (
         <div className="bigimg" onClick={(e) => { e.stopPropagation(); setBig(false); }} role="button" aria-label="닫기">
@@ -283,11 +292,12 @@ function ReportImage({ r, onClose }: { r: Report; onClose: () => void }) {
 /** 월간 원료돈 계획: 이 달 주차별 1팀 보고 표를 나란히 (보고하시던 엑셀처럼) + 월 누계 */
 function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPick: (sun: string) => void; onClose: () => void }) {
   const { weeks } = useStore();
+  const [img, setImg] = useState(false);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !img && onClose();
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
-  }, [onClose]);
+  }, [onClose, img]);
   const month = Number(ym.slice(5));
   const ws = monthWeeks(ym);
   const blocks = ws.map((s) => ({ s, b: { title: `${month}월${weekName(s).n}주`, lines: lines((k) => pick(weeks[s], k)) } as Block }));
@@ -298,6 +308,7 @@ function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPi
       <div className="sheet sheet-wide" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-bar">
           <b className="mr-auto">{month}월 원료돈 계획 · 1팀</b>
+          <button className="btn btn-dark btn-sm" onClick={() => setImg(true)}>이미지 저장</button>
           <button className="btn btn-ghost btn-sm" onClick={onClose}>닫기</button>
         </div>
         <div className="monthgrid">
@@ -308,6 +319,15 @@ function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPi
           ))}
           <div className="monthcell"><ReportTable block={cum} tone="cum" /></div>
         </div>
+        {img && (
+          <ReportImage
+            title={`${month}월 원료돈 계획 · 1팀`}
+            file={`원료돈_${month}월_계획.png`}
+            make={() => drawBlocks([...blocks.map(({ b }) => ({ b, fill: WK_FILL })), { b: cum, fill: CUM_FILL }], 3)}
+            tsv={blocksTsv([...blocks.map(({ b }) => b), cum])}
+            onClose={() => setImg(false)}
+          />
+        )}
         <p className="px-4 pb-4 text-[12px] text-[var(--muted)]">숫자는 주간 보고 표에서 넣은 값입니다. 주 표를 누르면 그 주 보고로 넘어가 고칠 수 있습니다.</p>
       </div>
     </div>
