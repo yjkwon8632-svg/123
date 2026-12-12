@@ -84,7 +84,7 @@ export interface Params {
 export const DEFAULT_PARAMS: Params = {
   targetWeight: 114,
   adg: 0.95,
-  survivalCut: 0.96,
+  survivalCut: 0.95,
   truckSize: 60,
   firstRate: 0.1,
   curve: [2, 3, 4, 4, 2],
