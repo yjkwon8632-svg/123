@@ -364,3 +364,9 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .linkbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid #f1b0a8; border-radius: 10px; background: #fffaf9; }
 .linkopt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line, #e3e3e3); border-radius: 8px; background: #fff; font-size: 13px; }
 .linkopt .inp { width: 70px; text-align: right; }
+.wk-res tr.wk-head td { background: var(--soft); font-weight: 700; border-top: 2px solid var(--line); }
+.wk-res tr.wk-farm td:first-child { padding-left: 22px; }
+.wk-res td.text-left, .wk-res th.text-left { text-align: left; }
+.tbl.fit.wk-res { min-width: 0; }
+.wk-res th:first-child { width: 128px; }
+.wk-res td:first-child { white-space: nowrap; overflow: visible; }

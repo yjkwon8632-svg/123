@@ -33,6 +33,7 @@ type SampleFn = ((input: string, opts?: Record<string, unknown>) => Promise<unkn
 export function ResultsPage() {
   const { results, editResults, lots, loaded, params } = useStore();
   const [pick, setPick] = useState<string | null>(null);
+  const [mode, setMode] = useState<'day' | 'week'>('day');
   const [ym, setYm] = useState(today().slice(0, 7));
   const [photo, setPhoto] = useState(false);
   const [sample, setSample] = useState<SampleFn | null>(null);
@@ -96,6 +97,12 @@ export function ResultsPage() {
       <LinkPanel ym={ym} rows={rows} lots={lots} pick={pick} onClose={() => setPick(null)} />
 
       <div className="confirm-grid">
+        <div className="flex min-w-0 flex-col gap-2">
+        <div className="seg self-start" role="tablist" aria-label="보기">
+          <button role="tab" aria-selected={mode === 'day'} className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>일자별</button>
+          <button role="tab" aria-selected={mode === 'week'} className={mode === 'week' ? 'on' : ''} onClick={() => setMode('week')}>주차별</button>
+        </div>
+        {mode === 'week' ? <WeekTable ym={ym} rows={rows} /> : (
         <Card title={`${month}월 일자별`}>
           <table className="tbl fit wplan results">
             <thead>
@@ -130,6 +137,8 @@ export function ResultsPage() {
           <datalist id="res-drivers">{known.drivers.map((f) => <option key={f} value={f} />)}</datalist>
           <datalist id="res-plants">{PLANTS.map((f) => <option key={f} value={f} />)}</datalist>
         </Card>
+        )}
+        </div>
         <div className="flex min-w-0 flex-col gap-4">
           <Summary title="농장별" rows={rows} keyOf={(r) => r.farm || '(미입력)'} />
           <Summary title="도축장별" rows={rows} keyOf={(r) => r.plant || '(미입력)'} />
@@ -152,6 +161,60 @@ export function ResultsPage() {
         />
       )}
     </div>
+  );
+}
+
+/** 그 달의 주: 일~토, 달 안으로 자름. 「12월 1주 (1~5)」 (사육현황 엑셀 출하실적 칸과 같은 이름) */
+function monthCalWeeks(ym: string) {
+  const out: { n: number; from: string; to: string; label: string }[] = [];
+  const last = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate();
+  const month = Number(ym.slice(5));
+  let d = 1;
+  while (d <= last) {
+    const dow = new Date(Number(ym.slice(0, 4)), month - 1, d).getDay();
+    const end = Math.min(last, d + (6 - dow));
+    const n = out.length + 1;
+    out.push({ n, from: `${ym}-${String(d).padStart(2, '0')}`, to: `${ym}-${String(end).padStart(2, '0')}`, label: `${month}월 ${n}주 (${d}~${end})` });
+    d = end + 1;
+  }
+  return out;
+}
+
+/** 주차별: 주마다 합계 줄 + 농장별 줄, 도축장별 두수 */
+function WeekTable({ ym, rows }: { ym: string; rows: ShipResult[] }) {
+  const weeks = monthCalWeeks(ym);
+  const plants = [...PLANTS, ...[...new Set(rows.map((r) => r.plant || '(미입력)'))].filter((p) => !PLANTS.includes(p))].filter((p) => rows.some((r) => (r.plant || '(미입력)') === p));
+  type Agg = { n: number; head: number; weight: number; by: Record<string, number> };
+  const agg = (rs: ShipResult[]): Agg => {
+    const a: Agg = { n: 0, head: 0, weight: 0, by: {} };
+    for (const r of rs) { a.n++; a.head += r.head || 0; a.weight += r.weight || 0; const k = r.plant || '(미입력)'; a.by[k] = (a.by[k] || 0) + (r.head || 0); }
+    return a;
+  };
+  const cells = (a: Agg) => (
+    <>
+      <td className="num">{a.n}</td><td className="num">{n0(a.head)}</td><td className="num">{n0(a.weight)}</td><td className="num">{a.head && a.weight ? n1(a.weight / a.head) : ''}</td>
+      {plants.map((p) => <td key={p} className="num">{a.by[p] ? n0(a.by[p]) : ''}</td>)}
+    </>
+  );
+  const all = agg(rows);
+  return (
+    <Card title={`${Number(ym.slice(5))}월 주차별`}>
+      <table className="tbl fit wk-res">
+        <thead><tr><th className="text-left">주차 · 농장</th><th className="w-n">차수</th><th className="w-n">두수</th><th>중량</th><th className="w-n">평체</th>{plants.map((p) => <th key={p} className="w-n">{p}</th>)}</tr></thead>
+        <tbody>
+          {weeks.map((w) => {
+            const rs = rows.filter((r) => r.date >= w.from && r.date <= w.to);
+            const farms = [...new Set(rs.map((r) => r.farm || '(미입력)'))].map((f) => [f, agg(rs.filter((r) => (r.farm || '(미입력)') === f))] as const).sort((a, b) => b[1].head - a[1].head);
+            return [
+              <tr key={w.n} className="wk-head"><td className="text-left">{w.label}</td>{cells(agg(rs))}</tr>,
+              ...farms.map(([f, a]) => <tr key={`${w.n}-${f}`} className="wk-farm"><td className="text-left">{f}</td>{cells(a)}</tr>),
+              ...(rs.length ? [] : [<tr key={`${w.n}-none`} className="wk-farm"><td className="text-left text-[var(--muted)]" colSpan={5 + plants.length}>출하 없음</td></tr>]),
+            ];
+          })}
+        </tbody>
+        {rows.length > 0 && <tfoot><tr><td className="text-left">{Number(ym.slice(5))}월 합계</td>{cells(all)}</tr></tfoot>}
+      </table>
+    </Card>
   );
 }
 
