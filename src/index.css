@@ -304,8 +304,6 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .rawrep td.cell .inp { width: 100%; min-width: 0; min-height: 28px; padding: 2px 8px; text-align: right; font-size: 13.5px; border-color: transparent; background: var(--soft); }
 .rawrep td.cell .inp::placeholder { color: var(--muted); opacity: .55; }
 .rawrep td.neg { color: #d62d20; font-weight: 700; }
-.btn-kakao { background: #fee500; color: #191919; border: 1px solid #e5cf00; font-weight: 700; }
-.btn-kakao:hover { background: #fada0a; }
 .sheet-img img { cursor: zoom-in; }
 .bigimg { position: fixed; inset: 0; z-index: 80; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px; cursor: zoom-out; }
 .bigimg img { max-width: 100%; max-height: calc(100% - 28px); object-fit: contain; background: #fff; }
