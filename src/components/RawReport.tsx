@@ -61,19 +61,23 @@ type Report = ReturnType<typeof useReport>;
 
 const dReq = (v: TeamNums) => (v.conf != null && v.req != null ? v.conf - v.req : null);
 const dRaw = (v: TeamNums) => (v.conf != null && v.raw != null ? v.conf - v.raw : null);
-/** 주 표는 -240, 누계 표는 (750) — 보고하시던 표와 같게 */
-const fmtDiff = (x: number | null, paren: boolean) => (x == null ? '' : x < 0 ? (paren ? `(${n0(-x)})` : `-${n0(-x)}`) : n0(x));
+/** 마이너스는 주·누계 모두 -240 */
+const fmtDiff = (x: number | null) => (x == null ? '' : x < 0 ? `-${n0(-x)}` : n0(x));
 const fmt = (x: number | null) => (x == null ? '' : n0(x));
 const HEADS = ['원료돈', '요청', '확정', '요청대비', '원료돈대비'];
 
-function cells(l: Line, paren: boolean) {
-  return [fmt(l.v.raw), fmt(l.v.req), fmt(l.v.conf), fmtDiff(dReq(l.v), paren), fmtDiff(dRaw(l.v), paren)];
+function cells(l: Line) {
+  return [fmt(l.v.raw), fmt(l.v.req), fmt(l.v.conf), fmtDiff(dReq(l.v)), fmtDiff(dRaw(l.v))];
 }
 
 /** 원료돈 주간 보고: 1팀 구분별 이번 주 · 월 누계 */
-export function RawReport({ sun }: { sun: string }) {
+export function RawReport({ sun: pageSun }: { sun: string }) {
   const { weeks, patchWeek } = useStore();
+  // 보고 주차: 기본은 위에서 고른 주, 이 달 다른 주(1주·2주…)도 눌러서 볼 수 있음
+  const [sun, setSun] = useState(pageSun);
+  useEffect(() => setSun(pageSun), [pageSun]);
   const r = useReport(weeks, sun);
+  const mw = monthWeeks(weekName(sun).ym);
   const [img, setImg] = useState(false);
   const wk = weeks[sun];
 
@@ -91,14 +95,21 @@ export function RawReport({ sun }: { sun: string }) {
       title={`원료돈 주간 보고 · 1팀`}
       right={<button className="btn btn-dark btn-sm" onClick={() => setImg(true)}>보고용 표 만들기</button>}
     >
+      <div className="rr-weeks" role="tablist" aria-label="보고 주차">
+        {mw.map((s) => (
+          <button key={s} role="tab" aria-selected={s === sun} className={`btn btn-sm ${s === sun ? 'btn-dark' : 'btn-line'}`} onClick={() => setSun(s)}>
+            {weekName(s).n}주
+          </button>
+        ))}
+      </div>
       <div className="rawrep-grid">
-        <ReportTable block={r.week} tone="wk" paren={false}
+        <ReportTable block={r.week} tone="wk"
           edit={(l, k) => {
             if (l.kind !== 'base') return null;
             const ph = l.key === 'gn' && k === 'conf' && shipSum(wk) ? String(shipSum(wk)) : '';
             return <CommitInput type="number" value={l.v[k] ?? ''} placeholder={ph} onCommit={(x) => save(l.key, k, x)} aria-label={`${l.label} ${k}`} />;
           }} />
-        <ReportTable block={r.cum} tone="cum" paren />
+        <ReportTable block={r.cum} tone="cum" />
       </div>
       <p className="mt-2 text-[12px] text-[var(--muted)]">
         왼쪽 주 표의 원료돈·요청·확정에 바로 입력합니다. 경기북부(외)는 위 출하계획과 같은 칸이고, 확정이 비어 있으면 인천 출하 합계가 흐리게 보입니다.
@@ -109,7 +120,7 @@ export function RawReport({ sun }: { sun: string }) {
   );
 }
 
-function ReportTable({ block, tone, paren, edit }: { block: Block; tone: 'wk' | 'cum'; paren: boolean; edit?: (l: Line, k: keyof TeamNums) => React.ReactNode }) {
+function ReportTable({ block, tone, edit }: { block: Block; tone: 'wk' | 'cum'; edit?: (l: Line, k: keyof TeamNums) => React.ReactNode }) {
   return (
     <table className="tbl fit rawrep">
       <thead>
@@ -117,7 +128,7 @@ function ReportTable({ block, tone, paren, edit }: { block: Block; tone: 'wk' | 
       </thead>
       <tbody>
         {block.lines.map((l) => {
-          const text = cells(l, paren);
+          const text = cells(l);
           const diffs = [dReq(l.v), dRaw(l.v)];
           return (
             <tr key={l.key} className={`rr-${l.kind}`}>
@@ -138,7 +149,7 @@ function ReportTable({ block, tone, paren, edit }: { block: Block; tone: 'wk' | 
 /** 금요일 보고용: 엑셀에 붙여넣는 표(탭 구분), 주 · 누계 나란히 */
 function asTsv(r: Report) {
   const head = [r.week.title, ...HEADS, '', r.cum.title, ...HEADS].join('\t');
-  const body = r.week.lines.map((l, i) => [l.label, ...cells(l, false), '', r.cum.lines[i].label, ...cells(r.cum.lines[i], true)].join('\t'));
+  const body = r.week.lines.map((l, i) => [l.label, ...cells(l), '', r.cum.lines[i].label, ...cells(r.cum.lines[i])].join('\t'));
   return [head, ...body].join('\n');
 }
 
@@ -167,7 +178,7 @@ function drawReport(r: Report) {
     g.textAlign = align;
     g.fillText(t, align === 'center' ? x + w / 2 : x + w - 9, y + ROW / 2 + 1, w - 6);
   };
-  const table = (x0: number, b: Block, title: string, paren: boolean) => {
+  const table = (x0: number, b: Block, title: string) => {
     g.fillStyle = title;
     g.fillRect(x0, 0, LBL, ROW);
     text(b.title, x0, 0, LBL, '#111', 'center', 800);
@@ -177,7 +188,7 @@ function drawReport(r: Report) {
       g.fillStyle = FILL[l.kind];
       g.fillRect(x0, y, TW, ROW);
       text(l.label, x0, y, LBL, '#111', 'center', l.kind === 'base' ? 600 : 800);
-      const t = cells(l, paren);
+      const t = cells(l);
       const neg = [false, false, false, (dReq(l.v) ?? 0) < 0, (dRaw(l.v) ?? 0) < 0];
       t.forEach((s, i) => text(s, x0 + LBL + i * CW, y, CW, neg[i] ? '#e00000' : '#111', 'right', l.kind === 'base' ? 600 : 800));
     });
@@ -189,8 +200,8 @@ function drawReport(r: Report) {
     g.lineWidth = 1.2;
     g.strokeRect(x0 + 0.6, 0.6, TW - 1.2, H0 - 1.2);
   };
-  table(0, r.week, '#a9d08e', false);
-  table(TW + GAP, r.cum, '#f4b084', true);
+  table(0, r.week, '#a9d08e');
+  table(TW + GAP, r.cum, '#f4b084');
   return c;
 }
 

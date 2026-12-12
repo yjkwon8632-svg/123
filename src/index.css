@@ -308,3 +308,8 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .bigimg { position: fixed; inset: 0; z-index: 80; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px; cursor: zoom-out; }
 .bigimg img { max-width: 100%; max-height: calc(100% - 28px); object-fit: contain; background: #fff; }
 .bigimg span { margin-top: 6px; font-size: 12px; color: #bbb; }
+.rr-weeks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.rr-weeks .btn { min-width: 52px; }
+.expship tr.farmsub td { background: var(--soft); font-weight: 700; }
+.wplan .inp:disabled, .wplan select:disabled { opacity: 1; color: inherit; background: transparent; border-color: transparent; cursor: default; -webkit-text-fill-color: currentColor; }
+.expship .note-hot { color: #d64541; font-weight: 700; }

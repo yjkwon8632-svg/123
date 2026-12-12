@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { derive, n0, newId } from '../lib/calc';
+import type { LotRec, Params } from '../types';
 import { addDays, md, today, weekStart } from '../lib/date';
 import { DAYS, weekName, weekRange } from '../lib/week';
 import { SHIP_VENDORS } from '../types';
@@ -23,7 +24,11 @@ export function ConfirmPage() {
   const days = Array.from({ length: 7 }, (_, i) => addDays(sun, i));
   const thisSun = weekStart(today());
 
-  const save = (fn: (w: ShipWeek) => Partial<ShipWeek>, msg?: string) => patchWeek(sun, fn, msg).catch(() => {});
+  const locked = wk.done; // 주간 확정 완료된 주는 고칠 수 없음 (확정 풀기로 다시 열기)
+  const save = (fn: (w: ShipWeek) => Partial<ShipWeek>, msg?: string) => {
+    if (locked) return;
+    patchWeek(sun, fn, msg).catch(() => {});
+  };
   const setRow = (id: string, p: Partial<ShipRow>) => save((c) => ({ rows: c.rows.map((r) => (r.id === id ? { ...r, ...p } : r)) }));
   const addRow = (date: string) => save((c) => ({ rows: [...c.rows, { id: newId('r'), date, farm: '', plan: null, conf: null, dest: '인천', vendor: '농가축산', note: '' }] }));
   const delRow = (id: string) => save((c) => ({ rows: c.rows.filter((r) => r.id !== id) }), '줄을 지웠습니다.');
@@ -31,35 +36,9 @@ export function ConfirmPage() {
   const addMove = (date: string) => save((c) => ({ moves: [...c.moves, { id: newId('m'), date, source: '', plan: null, conf: null, farm: '', barn: '', note: '' }] }));
   const delMove = (id: string) => save((c) => ({ moves: c.moves.filter((r) => r.id !== id) }), '줄을 지웠습니다.');
 
-  // 사육현황의 자동 출하 예정 중 이번 주 것 → 1차(상차 두수) 단위로 나눈 줄
-  const suggested = useMemo(() => {
-    const truck = params.truckSize || 60;
-    const out: Omit<ShipRow, 'id'>[] = [];
-    for (const l of lots) {
-      const x = derive(l, params, today());
-      const auto = x.plans.filter((p) => p.auto);
-      const lastSlot = auto.reduce((m, p) => Math.max(m, p.slot || 0), 0);
-      for (const p of auto.filter((q) => q.date >= sun && q.date <= addDays(sun, 6))) {
-        const loads = Math.max(1, Math.round(p.count / truck));
-        let left = p.count;
-        for (let i = 0; i < loads; i++) {
-          const c = i === loads - 1 ? left : Math.min(truck, left);
-          left -= c;
-          out.push({ date: p.date, farm: l.farm, plan: c, conf: null, dest: '인천', vendor: '농가축산', note: p.slot === lastSlot ? '막탕' : '' });
-        }
-      }
-    }
-    return out.sort((a, b) => a.date.localeCompare(b.date) || a.farm.localeCompare(b.farm));
-  }, [lots, params, sun]);
-  const importAuto = () =>
-    save((c) => {
-      const has = new Set(c.rows.map((r) => `${r.date}|${r.farm}`));
-      const add = suggested.filter((r) => !has.has(`${r.date}|${r.farm}`)).map((r) => ({ ...r, id: newId('r') }));
-      return { rows: [...c.rows, ...add] };
-    }, '사육현황 출하 예정을 계획에 넣었습니다.');
   const toggleDone = () =>
-    save((c) => (c.done ? { done: false, doneBy: '', doneAt: '' } : { done: true, doneBy: user || '미입력', doneAt: new Date().toISOString() }),
-      wk.done ? '확정 완료를 풀었습니다.' : `${name.label} 출하계획을 확정했습니다.`);
+    patchWeek(sun, (c) => (c.done ? { done: false, doneBy: '', doneAt: '' } : { done: true, doneBy: user || '미입력', doneAt: new Date().toISOString() }),
+      wk.done ? '확정을 풀었습니다. 다시 고칠 수 있습니다.' : `${name.label} 출하계획을 확정했습니다. 확정을 풀기 전에는 고칠 수 없습니다.`).catch(() => {});
 
   const farms = useMemo(() => [...new Set([...lots.map((l) => l.farm), ...Object.values(weeks).flatMap((x) => x.rows.map((r) => r.farm))].filter(Boolean))].sort(), [lots, weeks]);
   const sources = useMemo(() => [...new Set(Object.values(weeks).flatMap((x) => x.moves.map((r) => r.source)).filter(Boolean))].sort(), [weeks]);
@@ -87,15 +66,12 @@ export function ConfirmPage() {
       </div>
 
       <div className={`confirmbar ${wk.done ? 'done' : ''}`}>
-        <span className="font-bold">{wk.done ? '확정 완료' : '계획 중'}</span>
+        <span className="font-bold">{wk.done ? '🔒 확정 완료 · 수정 잠김' : '계획 중'}</span>
         {wk.done && <span className="text-[13px]">{wk.doneBy} · {new Date(wk.doneAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>}
         <span className="text-[13px] opacity-80">출하 {n0(planT)}두 · {wk.rows.filter((r) => r.plan).length}차{wk.moves.length ? ` · 분양 ${n0(sumOf(wk.moves))}두` : ''}</span>
         <span className="ml-auto flex flex-wrap gap-2">
-          <button className="btn btn-line btn-sm" onClick={importAuto} disabled={!suggested.length} title="사육현황 → 출하 예정(자동 계산)에서 이번 주 몫을 1차 단위로 넣습니다. 이미 있는 농가·날짜는 건너뜁니다.">
-            출하 예정 불러오기{suggested.length ? ` (${n0(suggested.reduce((s, r) => s + (r.plan || 0), 0))}두)` : ''}
-          </button>
           <button className="btn btn-dark btn-sm" onClick={() => setDriver(true)} disabled={!wk.rows.length}>기사님용 보기</button>
-          <button className="btn btn-line btn-sm" onClick={toggleDone}>{wk.done ? '확정 풀기' : '주간 확정 완료'}</button>
+          <button className={`btn btn-sm ${wk.done ? 'btn-line' : 'btn-dark'}`} onClick={toggleDone}>{wk.done ? '🔒 확정 풀기' : '주간 확정 완료'}</button>
         </span>
       </div>
 
@@ -115,22 +91,22 @@ export function ConfirmPage() {
                     {rs.map((r, j) => (
                       <tr key={r.id}>
                         {j === 0 && <DayCell d={d} i={i} span={rs.length + 1} />}
-                        <td className="cell"><CommitInput value={r.farm} list="farm-list" onCommit={(v) => setRow(r.id, { farm: v.trim() })} aria-label="농가" /></td>
-                        <td className="cell"><CommitInput type="number" value={r.plan ?? ''} onCommit={(v) => setRow(r.id, { plan: num(v) })} aria-label="두수" /></td>
-                        <td className="cell"><CommitInput value={r.dest} onCommit={(v) => setRow(r.id, { dest: v.trim() })} aria-label="출하처" /></td>
+                        <td className="cell"><CommitInput value={r.farm} list="farm-list" onCommit={(v) => setRow(r.id, { farm: v.trim() })} aria-label="농가" disabled={locked} /></td>
+                        <td className="cell"><CommitInput type="number" value={r.plan ?? ''} onCommit={(v) => setRow(r.id, { plan: num(v) })} aria-label="두수" disabled={locked} /></td>
+                        <td className="cell"><CommitInput value={r.dest} onCommit={(v) => setRow(r.id, { dest: v.trim() })} aria-label="출하처" disabled={locked} /></td>
                         <td className="cell">
-                          <select className="inp" value={r.vendor} onChange={(e) => setRow(r.id, { vendor: e.target.value })} aria-label="업체">
+                          <select className="inp" value={r.vendor} onChange={(e) => setRow(r.id, { vendor: e.target.value })} aria-label="업체" disabled={locked}>
                             {[...new Set([...SHIP_VENDORS, r.vendor])].filter(Boolean).map((v) => <option key={v}>{v}</option>)}
                           </select>
                         </td>
-                        <td className="cell"><CommitInput value={r.note} onCommit={(v) => setRow(r.id, { note: v })} className={r.note.includes('막탕') ? 'note-hot' : ''} aria-label="참고" /></td>
-                        <td><ConfirmButton className="btn-xs" armedLabel="삭제?" onConfirm={() => delRow(r.id)}>×</ConfirmButton></td>
+                        <td className="cell"><CommitInput value={r.note} onCommit={(v) => setRow(r.id, { note: v })} className={r.note.includes('막탕') ? 'note-hot' : ''} aria-label="참고" disabled={locked} /></td>
+                        <td>{!locked && <ConfirmButton className="btn-xs" armedLabel="삭제?" onConfirm={() => delRow(r.id)}>×</ConfirmButton>}</td>
                       </tr>
                     ))}
                     <tr className="addline">
                       {!rs.length && <DayCell d={d} i={i} span={1} />}
                       <td colSpan={6} className="text-left">
-                        <button className="link text-[13px]" onClick={() => addRow(d)}>+ 줄 추가</button>
+                        {!locked && <button className="link text-[13px]" onClick={() => addRow(d)}>+ 줄 추가</button>}
                         {rs.length > 0 && <span className="daysum">합계 {n0(sumOf(rs))}두</span>}
                       </td>
                     </tr>
@@ -156,18 +132,18 @@ export function ConfirmPage() {
                     {rs.map((r, j) => (
                       <tr key={r.id}>
                         {j === 0 && <DayCell d={d} i={i} span={rs.length + 1} />}
-                        <td className="cell"><CommitInput value={r.source} list="source-list" onCommit={(v) => setMove(r.id, { source: v.trim() })} aria-label="자돈농장" /></td>
-                        <td className="cell"><CommitInput type="number" value={r.plan ?? ''} onCommit={(v) => setMove(r.id, { plan: num(v) })} aria-label="두수" /></td>
-                        <td className="cell"><CommitInput value={r.farm} list="farm-list" onCommit={(v) => setMove(r.id, { farm: v.trim() })} aria-label="비육농장" /></td>
-                        <td className="cell"><CommitInput value={r.barn} onCommit={(v) => setMove(r.id, { barn: v.trim() })} aria-label="동" /></td>
-                        <td className="cell"><CommitInput value={r.note} onCommit={(v) => setMove(r.id, { note: v })} aria-label="참고" /></td>
-                        <td><ConfirmButton className="btn-xs" armedLabel="삭제?" onConfirm={() => delMove(r.id)}>×</ConfirmButton></td>
+                        <td className="cell"><CommitInput value={r.source} list="source-list" onCommit={(v) => setMove(r.id, { source: v.trim() })} aria-label="자돈농장" disabled={locked} /></td>
+                        <td className="cell"><CommitInput type="number" value={r.plan ?? ''} onCommit={(v) => setMove(r.id, { plan: num(v) })} aria-label="두수" disabled={locked} /></td>
+                        <td className="cell"><CommitInput value={r.farm} list="farm-list" onCommit={(v) => setMove(r.id, { farm: v.trim() })} aria-label="비육농장" disabled={locked} /></td>
+                        <td className="cell"><CommitInput value={r.barn} onCommit={(v) => setMove(r.id, { barn: v.trim() })} aria-label="동" disabled={locked} /></td>
+                        <td className="cell"><CommitInput value={r.note} onCommit={(v) => setMove(r.id, { note: v })} aria-label="참고" disabled={locked} /></td>
+                        <td>{!locked && <ConfirmButton className="btn-xs" armedLabel="삭제?" onConfirm={() => delMove(r.id)}>×</ConfirmButton>}</td>
                       </tr>
                     ))}
                     <tr className="addline">
                       {!rs.length && <DayCell d={d} i={i} span={1} />}
                       <td colSpan={6} className="text-left">
-                        <button className="link text-[13px]" onClick={() => addMove(d)}>+ 줄 추가</button>
+                        {!locked && <button className="link text-[13px]" onClick={() => addMove(d)}>+ 줄 추가</button>}
                         {rs.length > 0 && <span className="daysum">합계 {n0(sumOf(rs))}두</span>}
                       </td>
                     </tr>
@@ -181,6 +157,7 @@ export function ConfirmPage() {
 
         <div className="flex min-w-0 flex-col gap-4">
           <FarmSummary rows={wk.rows} truck={params.truckSize || 60} />
+          <ExpectedShips lots={lots} params={params} sun={sun} label={name.label} />
         </div>
       </div>
       <RawReport sun={sun} />
@@ -224,6 +201,54 @@ function FarmSummary({ rows, truck }: { rows: ShipRow[]; truck: number }) {
           </tfoot>
         </table>
       ) : <p className="text-sm text-[var(--muted)]">아직 출하가 없습니다.</p>}
+    </Card>
+  );
+}
+
+/** 사육현황 자동 출하 예정 중 이 주 몫: 농가 · 동별 두수 */
+function ExpectedShips({ lots, params, sun, label }: { lots: LotRec[]; params: Params; sun: string; label: string }) {
+  const groups = useMemo(() => {
+    const end = addDays(sun, 6);
+    const now = today();
+    const by = new Map<string, { barn: string; n: number; last: boolean }[]>();
+    for (const l of lots) {
+      const x = derive(l, params, now);
+      const auto = x.plans.filter((p) => p.auto);
+      const lastSlot = auto.reduce((m, p) => Math.max(m, p.slot || 0), 0);
+      const inWeek = auto.filter((p) => p.date >= sun && p.date <= end);
+      const n = inWeek.reduce((s, p) => s + p.count, 0);
+      if (!n) continue;
+      const list = by.get(l.farm) ?? [];
+      list.push({ barn: l.barn || '-', n, last: inWeek.some((p) => p.slot === lastSlot) });
+      by.set(l.farm, list);
+    }
+    return [...by.entries()]
+      .map(([farm, bs]) => ({ farm, barns: bs.sort((a, b) => a.barn.localeCompare(b.barn, 'ko', { numeric: true })), n: bs.reduce((s, b) => s + b.n, 0) }))
+      .sort((a, b) => b.n - a.n || a.farm.localeCompare(b.farm, 'ko'));
+  }, [lots, params, sun]);
+  const total = groups.reduce((s, g) => s + g.n, 0);
+  return (
+    <Card title={`${label} 출하 예정`} right={<span className="text-[12px] text-[var(--muted)]">사육현황 자동 계산</span>}>
+      {groups.length ? (
+        <table className="tbl fit teamsum expship">
+          <thead><tr><th>농가</th><th>동</th><th>두수</th></tr></thead>
+          {groups.map((g) => (
+            <tbody key={g.farm}>
+              {g.barns.map((b, i) => (
+                <tr key={b.barn + i}>
+                  {i === 0 && <td rowSpan={g.barns.length + (g.barns.length > 1 ? 1 : 0)} className="font-medium">{g.farm}</td>}
+                  <td>{b.barn}{b.last && <span className="note-hot ml-1 text-[11px]">막탕</span>}</td>
+                  <td className="num">{n0(b.n)}</td>
+                </tr>
+              ))}
+              {g.barns.length > 1 && <tr className="farmsub"><td>소계</td><td className="num">{n0(g.n)}</td></tr>}
+            </tbody>
+          ))}
+          <tfoot>
+            <tr><td colSpan={2}>합계</td><td className="num">{n0(total)}</td></tr>
+          </tfoot>
+        </table>
+      ) : <p className="text-sm text-[var(--muted)]">이 주에 출하 예정인 동이 없습니다.</p>}
     </Card>
   );
 }
