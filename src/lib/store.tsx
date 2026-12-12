@@ -140,6 +140,7 @@ interface Store {
   weeks: Record<string, ShipWeek>;
   patchWeek(id: string, fn: (w: ShipWeek) => Partial<ShipWeek>, msg?: string): Promise<void>;
   raws: Record<string, RawPlan>;
+  rawsLoaded: boolean;
   /** 내 원료돈 계획 한 칸 고치기 (n=null 이면 지움) */
   setRawCell(ym: string, farm: string, sun: string, n: number | null): Promise<void>;
   /** 클로드 계획을 지금 사육현황으로 계산해 고정 (이미 있으면 그대로) */
@@ -165,6 +166,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const weeksRef = useRef<Record<string, ShipWeek>>({});
   const [raws, setRaws] = useState<Record<string, RawPlan>>({});
   const rawsRef = useRef<Record<string, RawPlan>>({});
+  const [rawsLoaded, setRawsLoaded] = useState(false);
   const [conn, setConn] = useState<ConnState>('connecting');
   const [loaded, setLoaded] = useState(false);
   const [user, setUserState] = useState(() => { try { return localStorage.getItem(UK) || ''; } catch { return ''; } });
@@ -197,7 +199,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setParams,
         (code) => { clearTimeout(slow); setLoaded(true); setConn(code === 'revoked' || code === 'not_granted' ? 'offline' : 'slow'); },
         (ws) => { const m = Object.fromEntries(ws.map((w) => [w.week, w])); weeksRef.current = m; setWeeks(m); },
-        (rs) => { const m = Object.fromEntries(rs.map((r) => [r.ym, r])); rawsRef.current = m; setRaws(m); },
+        (rs) => { const m = Object.fromEntries(rs.map((r) => [r.ym, r])); rawsRef.current = m; setRaws(m); setRawsLoaded(true); },
       );
     });
     return () => { alive = false; clearTimeout(slow); stop(); };
@@ -245,7 +247,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await backend.current!.saveWeek(id, cur ? patch : { ...emptyWeek(id), ...patch }, !cur);
       weeksRef.current = { ...weeksRef.current, [id]: { ...(cur ?? emptyWeek(id)), ...patch } };
     }, msg),
-    raws,
+    raws, rawsLoaded,
     setRawCell: (ym, farm, sun, n) => run(`raw:${ym}`, async () => {
       const cur = rawsRef.current[ym] ?? { ym, cells: {}, updatedAt: '', updatedBy: '' };
       const row = { ...(cur.cells[farm] ?? {}) };
@@ -263,8 +265,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const next = { ...cur, ym, calcSnap, calcAt: st.updatedAt, ...st };
       await backend.current!.saveRaw(ym, next);
       rawsRef.current = { ...rawsRef.current, [ym]: next };
-    }, `${Number(ym.slice(5))}월 클로드 계획을 만들었습니다. 이후 사육현황이 바뀌어도 그대로입니다.`),
-  }), [lots, params, conn, loaded, user, toasts, notify, run, stamp, weeks, raws]);
+    }),
+  }), [lots, params, conn, loaded, user, toasts, notify, run, stamp, weeks, raws, rawsLoaded]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }
