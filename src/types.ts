@@ -141,3 +141,12 @@ export const SHIP_VENDORS = ['농가축산', '비앤피', '에이스푸드림'] 
 export const emptyWeek = (week: string): ShipWeek => ({
   week, rows: [], moves: [], raw: null, request: null, confirmed: null, done: false, doneBy: '', doneAt: '', memo: '', updatedAt: '', updatedBy: '',
 });
+
+/* ---------- 원료돈계획 업무 ---------- */
+/** 사람이 세운 원료돈 수급계획 한 달치. id = YYYY-MM. cells[농가][그 주 일요일] = 두수 */
+export interface RawPlan {
+  ym: string;
+  cells: Record<string, Record<string, number>>;
+  updatedAt: string;
+  updatedBy: string;
+}

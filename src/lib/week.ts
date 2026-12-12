@@ -40,6 +40,40 @@ export function workDays(sun: string) {
   return n;
 }
 
+/** 그 주에서 ym 달에 속한 출하일 수 (월~금, 공휴일 제외) */
+export function workDaysIn(sun: string, ym: string) {
+  let n = 0;
+  for (let i = 1; i <= 5; i++) {
+    const d = addDays(sun, i);
+    if (d.slice(0, 7) === ym && !HOLIDAYS.has(d)) n++;
+  }
+  return n;
+}
+
+/**
+ * 원료돈 수급계획표의 달별 주 칸: 그 달 평일(월~금)이 하루라도 든 주.
+ * 달이 걸친 주는 두 달에 모두 나옴 (예: 12/27 주 = 12월 5주(4일) · 1월 1주(0일)).
+ */
+export function planWeeks(ym: string) {
+  const out: { key: string; ym: string; sun: string; n: number; days: number }[] = [];
+  const first = `${ym}-01`;
+  for (let sun = weekStart(first); ; sun = addDays(sun, 7)) {
+    const wd = [1, 2, 3, 4, 5].map((i) => addDays(sun, i));
+    if (wd[0].slice(0, 7) > ym) break;
+    if (!wd.some((d) => d.slice(0, 7) === ym)) continue;
+    out.push({ key: `${ym}|${sun}`, ym, sun, n: out.length + 1, days: workDaysIn(sun, ym) });
+  }
+  return out;
+}
+
+export const addMonths = (ym: string, k: number) => {
+  const y = Number(ym.slice(0, 4));
+  const m = Number(ym.slice(5, 7)) - 1 + k;
+  const yy = y + Math.floor(m / 12);
+  const mm = ((m % 12) + 12) % 12 + 1;
+  return `${yy}-${String(mm).padStart(2, '0')}`;
+};
+
 export const weekRange = (sun: string) => `${md(sun)}(일) ~ ${md(addDays(sun, 6))}(토)`;
 
 export const DAYS = ['일', '월', '화', '수', '목', '금', '토'];

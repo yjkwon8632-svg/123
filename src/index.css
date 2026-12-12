@@ -320,3 +320,26 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .monthcell.cur { outline-color: #4caf50; }
 .monthgrid .rawrep th.rr-title { width: 118px; }
 .monthgrid .rawrep td.rr-label { white-space: nowrap; font-size: 13px; }
+/* 원료돈 수급계획 */
+.rp-wrap { overflow-x: auto; }
+.tbl.rawplan { min-width: 0; width: 100%; font-size: 13.5px; border-collapse: collapse; }
+.rawplan th, .rawplan td { padding: 5px 4px; text-align: center; white-space: nowrap; }
+.rawplan th { font-weight: 600; font-size: 12.5px; }
+.rawplan th.rp-month { background: light-dark(#a9d08e, #2f4a22); color: var(--ink); font-size: 14px; font-weight: 800; border-left: 2px solid var(--bg); }
+.rawplan .rp-date { font-size: 11px; color: var(--muted); font-weight: 400; }
+.rawplan .rp-farm { text-align: left; font-weight: 600; position: sticky; left: 0; background: var(--card, var(--bg)); z-index: 1; min-width: 72px; }
+.rawplan .rp-stock { color: var(--muted); }
+.rawplan td.num { text-align: right; }
+.rawplan .rp-tot { background: light-dark(#fff8c4, #3a3a14); font-weight: 700; }
+.rawplan th.rp-now { background: var(--green-soft); }
+.rawplan td.rp-past { color: var(--muted); }
+.rawplan tfoot td { font-weight: 800; background: light-dark(#ffff00, #4a4a10); }
+.rawplan tfoot td.rp-farm { background: light-dark(#ffff00, #4a4a10); }
+.rp-cmp { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.rp-cmp .rp-c { font-weight: 700; min-height: 1.15em; }
+.rp-cmp .rp-m { font-size: 11.5px; color: var(--muted); min-height: 1.1em; }
+.rp-m.up, .rp-legend.up { color: #d64541 !important; font-weight: 700; }
+.rp-m.down, .rp-legend.down { color: #2f6fd6 !important; font-weight: 700; }
+.rawplan td.cell { padding: 2px; }
+.rawplan td.cell .inp { width: 100%; min-width: 46px; min-height: 30px; padding: 2px 4px; text-align: right; font-size: 13px; background: var(--soft); border-color: transparent; }
+.rawplan td.cell .inp::placeholder { color: var(--muted); opacity: .5; }
