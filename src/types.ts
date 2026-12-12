@@ -165,6 +165,8 @@ export interface ShipResult {
   weight: number | null; // 중량(kg)
   driver: string; // 출하기사
   plant: string; // 도축장(구매처)
+  grade1?: number; // 1등급 출현두수 (엑셀 J)
+  carcass?: number; // 지육중량 (엑셀 K)
   /**
    * 사육현황 출하 기록 연결 (선입선출).
    * 없음 = 이 기능 전 기록(엑셀 이관분과 겹쳐 연결 안 함) · auto = 자동 · ask = 구간 확인 필요 · set = 직접 정함 · none = 연결 안 함

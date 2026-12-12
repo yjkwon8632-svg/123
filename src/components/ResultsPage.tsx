@@ -4,6 +4,7 @@ import { n0, n1, newId } from '../lib/calc';
 import { md, today, weekday } from '../lib/date';
 import { addMonths } from '../lib/week';
 import { saveImage } from '../lib/share';
+import { buildResultsXlsx, hasResultsTemplate } from '../lib/resultsXlsx';
 import type { LotRec, ResultAlloc, ShipResult } from '../types';
 import { derive } from '../lib/calc';
 import { askCut, keyOf } from '../lib/link';
@@ -313,12 +314,23 @@ const HEAD = ['날짜', '전산 기타', '농장', '두수', '중량', '평체',
 const cellsOf = (r: ShipResult) => [r.date, r.etc, r.farm, r.head ?? '', r.weight ?? '', avg(r) ? Math.round(avg(r) * 10) / 10 : '', r.driver, r.plant];
 
 function ExportButtons({ ym, rows }: { ym: string; rows: ShipResult[] }) {
-  const { notify } = useStore();
+  const { notify, results } = useStore();
   const copy = async () => {
     const tsv = rows.map((r) => cellsOf(r).join('\t')).join('\n');
     try { await navigator.clipboard.writeText(tsv); notify(`${rows.length}줄을 복사했습니다. 엑셀 12월 시트 빈 줄 첫 칸(날짜)에 붙여넣으세요.`); } catch { notify('이 화면에서는 복사가 막혀 있습니다. 엑셀 파일 저장을 쓰세요.', 'err'); }
   };
   const save = async () => {
+    if (await hasResultsTemplate()) {
+      // 사용자 엑셀 파일 그대로 (그 해 모든 달 시트를 대시보드 내용으로 채움)
+      const year = ym.slice(0, 4);
+      const byYm = Object.fromEntries(Object.entries(results).filter(([k]) => k.startsWith(year)).map(([k, v]) => [k, v.rows]));
+      try {
+        const { blob, problems } = await buildResultsXlsx(year, byYm);
+        await deliver(blob, `0.${year}년 출하실적_중부계열팀 권영제.xlsx`);
+        if (problems.length) notify(problems.join(' / '), 'err');
+      } catch { notify('엑셀 파일을 만들지 못했습니다.', 'err'); }
+      return;
+    }
     const XLSX = await import('xlsx');
     const month = Number(ym.slice(5));
     const aoa: (string | number | Date)[][] = [[`${ym.slice(0, 4)}년 ${month}월 출하실적`], [], HEAD, ...rows.map((r) => {
@@ -333,7 +345,9 @@ function ExportButtons({ ym, rows }: { ym: string; rows: ShipResult[] }) {
     XLSX.utils.book_append_sheet(wb, ws, `${month}월`);
     const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
     const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const name = `출하실적_${ym}.xlsx`;
+    await deliver(blob, `출하실적_${ym}.xlsx`);
+  };
+  const deliver = async (blob: Blob, name: string) => {
     const res = await saveImage(blob, name);
     if (res === 'no') {
       const a = document.createElement('a');
@@ -347,7 +361,7 @@ function ExportButtons({ ym, rows }: { ym: string; rows: ShipResult[] }) {
   return (
     <>
       <button className="btn btn-line btn-sm" onClick={copy} disabled={!rows.length}>표 복사(엑셀)</button>
-      <button className="btn btn-line btn-sm" onClick={save} disabled={!rows.length}>엑셀 파일 저장</button>
+      <button className="btn btn-line btn-sm" onClick={save} disabled={!rows.length} title="바탕화면 출하실적 파일과 같은 모양(1~12월 시트)으로 저장">엑셀 파일 저장</button>
     </>
   );
 }
