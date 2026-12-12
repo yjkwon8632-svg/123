@@ -313,10 +313,10 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .expship tr.farmsub td { background: var(--soft); font-weight: 700; }
 .wplan .inp:disabled, .wplan select:disabled { opacity: 1; color: inherit; background: transparent; border-color: transparent; cursor: default; -webkit-text-fill-color: currentColor; }
 .expship .note-hot { color: #d64541; font-weight: 700; }
-.monthplan { font-size: 15px !important; }
-.monthplan th { background: light-dark(#a9d08e, #2f4a22) !important; }
-.monthplan td { text-align: center; }
-.monthplan td.num { text-align: right; }
-.monthplan td.cell .inp { width: 100%; min-width: 0; min-height: 32px; padding: 2px 6px; text-align: right; background: var(--soft); border-color: transparent; }
-.monthplan tr.cur td { background: var(--green-soft); }
-.monthplan .neg { color: #d64541; font-weight: 700; }
+.sheet.sheet-wide { width: min(1500px, 100%); }
+.monthgrid { display: grid; gap: 12px; padding: 4px 14px 10px; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+.monthcell { border-radius: 10px; cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; }
+.monthcell:hover { outline-color: var(--line); }
+.monthcell.cur { outline-color: #4caf50; }
+.monthgrid .rawrep th.rr-title { width: 118px; }
+.monthgrid .rawrep td.rr-label { white-space: nowrap; font-size: 13px; }

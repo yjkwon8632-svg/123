@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { SEND_MSG, saveImage } from '../lib/share';
 import { n0 } from '../lib/calc';
-import { monthWeeks, weekName, workDays } from '../lib/week';
-import { addDays, md } from '../lib/date';
+import { monthWeeks, weekName } from '../lib/week';
 import type { ShipWeek, TeamNums } from '../types';
 import { Card, CommitInput } from './ui';
 
@@ -281,58 +280,35 @@ function ReportImage({ r, onClose }: { r: Report; onClose: () => void }) {
   );
 }
 
-/** 월간 원료돈 계획: 경기북부(외) 주차별 원료돈 · 요청 · 확정 한눈에 */
+/** 월간 원료돈 계획: 이 달 주차별 1팀 보고 표를 나란히 (보고하시던 엑셀처럼) + 월 누계 */
 function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPick: (sun: string) => void; onClose: () => void }) {
-  const { weeks, patchWeek } = useStore();
+  const { weeks } = useStore();
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
   }, [onClose]);
-  const list = monthWeeks(ym).map((s) => ({ s, name: weekName(s), days: workDays(s), v: pick(weeks[s], 'gn') }));
-  const tot = list.map((x) => x.v).reduce(addT, BLANK);
-  const days = list.reduce((a, x) => a + x.days, 0);
-  // 합계 대비는 확정이 들어간 주만 더함 (앞으로의 주는 빼고)
-  const sumD = (f: (v: TeamNums) => number | null) => list.map((x) => f(x.v)).reduce<number | null>((a, b) => addN(a, b), null);
   const month = Number(ym.slice(5));
-  const diffTd = (x: number | null) => <td className={`num ${x != null && x < 0 ? 'neg' : ''}`}>{fmtDiff(x)}</td>;
+  const ws = monthWeeks(ym);
+  const blocks = ws.map((s) => ({ s, b: { title: `${month}월${weekName(s).n}주`, lines: lines((k) => pick(weeks[s], k)) } as Block }));
+  // 누계는 지금 보는 주까지 (앞으로의 주 원료돈이 대비에 섞이지 않게)
+  const cum: Block = { title: `${month}월누계`, lines: lines((k) => ws.filter((s) => s <= cur).map((s) => pick(weeks[s], k)).reduce(addT, BLANK)) };
   return (
     <div className="sheet-back" onClick={onClose} role="dialog" aria-modal="true" aria-label={`${month}월 원료돈 계획`}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet sheet-wide" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-bar">
-          <b className="mr-auto">{month}월 원료돈 계획 · 경기북부(외)</b>
+          <b className="mr-auto">{month}월 원료돈 계획 · 1팀</b>
           <button className="btn btn-ghost btn-sm" onClick={onClose}>닫기</button>
         </div>
-        <div className="px-4 pb-4">
-          <table className="tbl fit rawrep monthplan">
-            <thead>
-              <tr><th>주차</th><th>기간</th><th>출하일</th><th>원료돈</th><th>요청</th><th>확정</th><th>요청대비</th><th>원료돈대비</th></tr>
-            </thead>
-            <tbody>
-              {list.map(({ s, name, days, v }) => (
-                <tr key={s} className={s === cur ? 'cur' : ''}>
-                  <td><button className="link font-bold" onClick={() => onPick(s)} title="이 주 보고 보기">{name.n}주</button></td>
-                  <td className="text-[13px]">{md(s)} ~ {md(addDays(s, 6))}</td>
-                  <td className="num">{days}일</td>
-                  <td className="cell"><CommitInput type="number" value={v.raw ?? ''} onCommit={(x) => patchWeek(s, () => ({ raw: num(x) })).catch(() => {})} aria-label={`${name.n}주 원료돈`} /></td>
-                  <td className="num">{fmt(v.req)}</td>
-                  <td className="num">{fmt(v.conf)}</td>
-                  {diffTd(dReq(v))}
-                  {diffTd(dRaw(v))}
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="rr-sum">
-                <td>합계</td><td /><td className="num">{days}일</td>
-                <td className="num">{fmt(tot.raw)}</td><td className="num">{fmt(tot.req)}</td><td className="num">{fmt(tot.conf)}</td>
-                {diffTd(sumD(dReq))}
-                {diffTd(sumD(dRaw))}
-              </tr>
-            </tfoot>
-          </table>
-          <p className="mt-2 text-[12px] text-[var(--muted)]">원료돈 칸은 바로 고칠 수 있습니다. 요청·확정은 주간 보고 표에서 넣은 값입니다. 주차를 누르면 그 주 보고를 봅니다.</p>
+        <div className="monthgrid">
+          {blocks.map(({ s, b }) => (
+            <div key={s} className={`monthcell ${s === cur ? 'cur' : ''}`} onClick={() => onPick(s)} title="눌러서 이 주 보고 보기">
+              <ReportTable block={b} tone="wk" />
+            </div>
+          ))}
+          <div className="monthcell"><ReportTable block={cum} tone="cum" /></div>
         </div>
+        <p className="px-4 pb-4 text-[12px] text-[var(--muted)]">숫자는 주간 보고 표에서 넣은 값입니다. 주 표를 누르면 그 주 보고로 넘어가 고칠 수 있습니다.</p>
       </div>
     </div>
   );

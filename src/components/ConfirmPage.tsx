@@ -77,7 +77,12 @@ export function ConfirmPage() {
 
       <div className="confirm-grid">
         <div className="flex min-w-0 flex-col gap-4">
-          <Card title={`인천 출하 — 출하계 ${n0(planT)}두`} right={<span className="text-[13px] text-[var(--muted)]">막탕은 참고 칸에 적으면 빨갛게 보입니다</span>}>
+          <Card title={`인천 출하 — 출하계 ${n0(planT)}두`} right={
+            <span className="flex items-center gap-2">
+              <span className="text-[13px] text-[var(--muted)]">막탕은 참고 칸에 적으면 빨갛게 보입니다</span>
+              {!locked && wk.rows.length > 0 && <ConfirmButton className="btn-sm btn-line" armedLabel="출하 전부 지울까요? 한 번 더" onConfirm={() => save(() => ({ rows: [] }), '출하 계획을 초기화했습니다.')}>출하 초기화</ConfirmButton>}
+            </span>
+          }>
             <table className="tbl fit wplan">
               <thead>
                 <tr>
@@ -120,7 +125,12 @@ export function ConfirmPage() {
             <datalist id="farm-list">{farms.map((f) => <option key={f} value={f} />)}</datalist>
           </Card>
 
-          <Card title={`분양 — ${n0(sumOf(wk.moves))}두`} right={<span className="text-[13px] text-[var(--muted)]">자돈농장 → 비육농장</span>}>
+          <Card title={`분양 — ${n0(sumOf(wk.moves))}두`} right={
+            <span className="flex items-center gap-2">
+              <span className="text-[13px] text-[var(--muted)]">자돈농장 → 비육농장</span>
+              {!locked && wk.moves.length > 0 && <ConfirmButton className="btn-sm btn-line" armedLabel="분양 전부 지울까요? 한 번 더" onConfirm={() => save(() => ({ moves: [] }), '분양 계획을 초기화했습니다.')}>분양 초기화</ConfirmButton>}
+            </span>
+          }>
             <table className="tbl fit wplan">
               <thead>
                 <tr><th className="w-day">일자</th><th>자돈농장</th><th className="w-n">두수</th><th>비육농장</th><th className="w-ven">동(기타)</th><th>참고</th><th className="w-x" /></tr>
