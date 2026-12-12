@@ -123,6 +123,15 @@ export class Book {
     if (!this.open.has(name)) this.open.set(name, new Sheet(strFromU8(this.files[p]), this.sst));
     return this.open.get(name)!;
   }
+  /** 시트 이름 바꾸기 */
+  rename(from: string, to: string) {
+    const el = [...this.wb.getElementsByTagName('sheet')].find((x) => x.getAttribute('name') === from);
+    if (!el || from === to) return;
+    el.setAttribute('name', to);
+    this.paths.set(to, this.paths.get(from)!); this.paths.delete(from);
+    const s = this.open.get(from); if (s) { this.open.set(to, s); this.open.delete(from); }
+  }
+  get sheetNames() { return [...this.paths.keys()]; }
   blob() {
     for (const [name, s] of this.open) { s.dropCache(); this.files[this.paths.get(name)!] = strToU8(s.xml()); }
     let calc = this.wb.getElementsByTagName('calcPr')[0];

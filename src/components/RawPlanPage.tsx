@@ -5,6 +5,7 @@ import { md, today } from '../lib/date';
 import { addMonths } from '../lib/week';
 import { calcRaw, planMonths } from '../lib/rawplan';
 import { Card, CommitInput } from './ui';
+import { saveFile } from '../lib/share';
 
 type Mode = 'cmp' | 'mine' | 'calc';
 const MODES: { id: Mode; label: string }[] = [
@@ -78,6 +79,7 @@ export function RawPlanPage() {
         title="농가별 주간 원료돈"
         right={
           <span className="flex flex-wrap gap-1" role="tablist">
+            <RawExcelButton months={months} farms={farms} value={cv} />
             {MODES.map((x) => (
               <button key={x.id} role="tab" aria-selected={mode === x.id} className={`btn btn-sm ${mode === x.id ? 'btn-dark' : 'btn-line'}`} onClick={() => setMode(x.id)}>{x.label}</button>
             ))}
@@ -168,3 +170,22 @@ export function RawPlanPage() {
   );
 }
 
+
+/** 클로드 계획을 사용자 양식(신선 제출용 시트)으로 저장 */
+function RawExcelButton({ months, farms, value }: { months: ReturnType<typeof planMonths>; farms: string[]; value: (farm: string, key: string) => number }) {
+  const { notify } = useStore();
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const { buildRawXlsx, hasRawTemplate } = await import('../lib/rawXlsx');
+      if (!(await hasRawTemplate())) { notify('원료돈 엑셀 양식이 없습니다.', 'err'); return; }
+      const { blob, problems, fileName } = await buildRawXlsx(months, farms, value);
+      const res = await saveFile(blob, fileName);
+      if (res === 'host') notify('이 화면에서는 파일 저장이 막혀 있습니다. 브라우저로 열어 다시 해보세요.', 'err');
+      else if (res === 'saved') notify(problems.length ? `저장했습니다. 확인할 점: ${problems.join(' / ')}` : '클로드 계획을 엑셀로 저장했습니다. 위 요약표(권영제 전체·전월 실적)는 직접 넣어 주세요.', problems.length ? 'err' : 'ok');
+    } catch { notify('엑셀 파일을 만들지 못했습니다.', 'err'); }
+    finally { setBusy(false); }
+  };
+  return <button className="btn btn-sm btn-line" onClick={save} disabled={busy} title="클로드 계획을 신선 제출용 양식으로 저장">{busy ? '만드는 중…' : '엑셀 저장(클로드 계획)'}</button>;
+}
