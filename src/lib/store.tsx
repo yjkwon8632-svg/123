@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import type { Lot, LotRec, Params, RawPlan, ResultMonth, ShipResult, ShipWeek } from '../types';
 import { DEFAULT_PARAMS, emptyWeek } from '../types';
+import { planLinks, shipPatches } from './link';
 
 /**
  * 데이터 저장소.
@@ -178,7 +179,9 @@ const UK = 'gb-dashboard.user';
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [lots, setLots] = useState<LotRec[]>([]);
-  const [params, setParams] = useState<Params>(DEFAULT_PARAMS);
+  const [params, setParamsState] = useState<Params>(DEFAULT_PARAMS);
+  const paramsRef = useRef<Params>(DEFAULT_PARAMS);
+  const setParams = useCallback((p: Params) => { paramsRef.current = p; setParamsState(p); }, []);
   const [weeks, setWeeks] = useState<Record<string, ShipWeek>>({});
   const weeksRef = useRef<Record<string, ShipWeek>>({});
   const [raws, setRaws] = useState<Record<string, RawPlan>>({});
@@ -270,9 +273,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     raws, rawsLoaded, results,
     editResults: (ym, fn, msg) => run(`res:${ym}`, async () => {
       const cur = resultsRef.current[ym] ?? { ym, rows: [], updatedAt: '', updatedBy: '' };
-      const next = { ...cur, ym, rows: fn(cur.rows), ...stamp() };
+      const st = stamp();
+      const rows = planLinks(fn(cur.rows), lotsRef.current, paramsRef.current);
+      const next = { ...cur, ym, rows, ...st };
       await backend.current!.saveResults(ym, next);
       resultsRef.current = { ...resultsRef.current, [ym]: next };
+      // 사육현황 출하 기록에 반영 (선입선출)
+      for (const p of shipPatches(cur.rows, rows, lotsRef.current)) await backend.current!.update(p.id, { ships: p.ships, ...st });
+      const before = new Set(cur.rows.filter((r) => r.link === 'ask').map((r) => r.id));
+      const asks = rows.filter((r) => r.link === 'ask' && !before.has(r.id)).length;
+      if (asks) notify(`남은 재고가 2차 정도라 구간을 정해야 하는 출하가 ${asks}건 있습니다. 위 「구간 확인」에서 정해 주세요.`, 'err');
     }, msg),
     setRawCell: (ym, farm, sun, n) => run(`raw:${ym}`, async () => {
       const cur = rawsRef.current[ym] ?? { ym, cells: {}, updatedAt: '', updatedBy: '' };

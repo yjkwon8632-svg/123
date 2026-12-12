@@ -4,7 +4,9 @@ import { n0, n1, newId } from '../lib/calc';
 import { md, today, weekday } from '../lib/date';
 import { addMonths } from '../lib/week';
 import { saveImage } from '../lib/share';
-import type { ShipResult } from '../types';
+import type { LotRec, ResultAlloc, ShipResult } from '../types';
+import { derive } from '../lib/calc';
+import { askCut, keyOf } from '../lib/link';
 import { Card, CommitInput, ConfirmButton } from './ui';
 
 const PLANTS = ['음성', '비앤피', '농가축산', '에이스푸드림'];
@@ -29,7 +31,8 @@ type SampleFn = ((input: string, opts?: Record<string, unknown>) => Promise<unkn
 
 /** 출하실적 업무: 계량증명서·출고확인서 사진 → 월별 출하실적 (엑셀 「출하실적」 시트와 같은 칸) */
 export function ResultsPage() {
-  const { results, editResults, lots, loaded } = useStore();
+  const { results, editResults, lots, loaded, params } = useStore();
+  const [pick, setPick] = useState<string | null>(null);
   const [ym, setYm] = useState(today().slice(0, 7));
   const [photo, setPhoto] = useState(false);
   const [sample, setSample] = useState<SampleFn | null>(null);
@@ -59,7 +62,7 @@ export function ResultsPage() {
   }, [lots, results]);
 
   const setRow = (id: string, p: Partial<ShipResult>) => editResults(ym, (rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r))).catch(() => {});
-  const addRow = () => editResults(ym, (rs) => [...rs, { id: newId('s'), date: rows.at(-1)?.date ?? (today().startsWith(ym) ? today() : `${ym}-01`), etc: '', farm: '', head: null, weight: null, driver: '', plant: '' }]).catch(() => {});
+  const addRow = () => editResults(ym, (rs) => [...rs, { id: newId('s'), date: rows.at(-1)?.date ?? (today().startsWith(ym) ? today() : `${ym}-01`), etc: '', farm: '', head: null, weight: null, driver: '', plant: '', link: 'auto' }]).catch(() => {});
   const delRow = (id: string) => editResults(ym, (rs) => rs.filter((r) => r.id !== id), '줄을 지웠습니다.').catch(() => {});
 
   if (!loaded) return <p className="py-20 text-center text-[var(--muted)]">데이터를 불러오는 중…</p>;
@@ -72,7 +75,7 @@ export function ResultsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[clamp(26px,4vw,36px)] leading-tight font-bold">출하실적 · {ym.slice(0, 4)}년 {month}월</h1>
-          <p className="text-sm text-[var(--muted)]">카톡으로 받은 계량증명서·출고확인서 사진을 올리면 Claude 가 읽어 한 줄씩 넣습니다. 칸을 눌러 바로 고칠 수 있습니다.</p>
+          <p className="text-sm text-[var(--muted)]">카톡으로 받은 계량증명서·출고확인서 사진을 올리면 Claude 가 읽어 한 줄씩 넣습니다. 칸을 눌러 바로 고칠 수 있습니다.<br />새로 넣은 출하는 사육현황 출하 기록에 먼저 들어온 구간부터(선입선출) 자동으로 들어갑니다. 가장 오래된 구간의 재고가 {askCut(params)}두(약 2차) 이하로 남으면 어느 구간에 몇 두를 넣을지 여쭤봅니다.</p>
         </div>
         <div className="weeknav">
           <button className="btn btn-line btn-sm" onClick={() => setYm(addMonths(ym, -1))} aria-label="이전 달">◀</button>
@@ -90,11 +93,13 @@ export function ResultsPage() {
         </span>
       </div>
 
+      <LinkPanel ym={ym} rows={rows} lots={lots} pick={pick} onClose={() => setPick(null)} />
+
       <div className="confirm-grid">
         <Card title={`${month}월 일자별`}>
           <table className="tbl fit wplan results">
             <thead>
-              <tr><th className="w-day">날짜</th><th>전산·기타</th><th>농장</th><th className="w-n">두수</th><th>중량</th><th className="w-n">평체</th><th>출하기사</th><th>도축장</th><th className="w-x" /></tr>
+              <tr><th className="w-day">날짜</th><th>농장</th><th className="w-n">두수</th><th>중량</th><th className="w-n">평체</th><th>출하기사</th><th>도축장</th><th>사육현황 구간</th><th className="w-x" /></tr>
             </thead>
             <tbody>
               {rows.map((r, i) => {
@@ -102,13 +107,13 @@ export function ResultsPage() {
                 return (
                   <tr key={r.id} className={first && i ? 'day-first' : ''}>
                     <td className="cell"><CommitInput value={dayLabel(r.date)} onCommit={(v) => { const d = parseDay(v, r.date); if (d) setRow(r.id, { date: d }); }} aria-label="날짜" title="12/3 처럼 입력" /></td>
-                    <td className="cell"><CommitInput value={r.etc} onCommit={(v) => setRow(r.id, { etc: v.trim() })} aria-label="전산 기타" /></td>
                     <td className="cell"><CommitInput value={r.farm} list="res-farms" onCommit={(v) => setRow(r.id, { farm: v.trim() })} aria-label="농장" /></td>
                     <td className="cell"><CommitInput type="number" value={r.head ?? ''} onCommit={(v) => setRow(r.id, { head: num(v) })} aria-label="두수" /></td>
                     <td className="cell"><CommitInput type="number" value={r.weight ?? ''} onCommit={(v) => setRow(r.id, { weight: num(v) })} aria-label="중량" /></td>
                     <td className="num">{avg(r) ? n1(avg(r)) : ''}</td>
                     <td className="cell"><CommitInput value={r.driver} list="res-drivers" onCommit={(v) => setRow(r.id, { driver: v.trim() })} aria-label="출하기사" /></td>
                     <td className="cell"><CommitInput value={r.plant} list="res-plants" onCommit={(v) => setRow(r.id, { plant: v.trim() })} aria-label="도축장" /></td>
+                    <td className="text-left text-[12.5px]"><LinkCell r={r} lots={lots} onPick={() => setPick(r.id)} /></td>
                     <td><ConfirmButton className="btn-xs" armedLabel="삭제?" onConfirm={() => delRow(r.id)}>×</ConfirmButton></td>
                   </tr>
                 );
@@ -117,7 +122,7 @@ export function ResultsPage() {
             </tbody>
             {rows.length > 0 && (
               <tfoot>
-                <tr><td colSpan={3}>합계 ({rows.length}차)</td><td className="num">{n0(tot.head)}</td><td className="num">{n0(tot.weight)}</td><td className="num">{tot.head ? n1(tot.weight / tot.head) : ''}</td><td colSpan={3} /></tr>
+                <tr><td colSpan={2}>합계 ({rows.length}차)</td><td className="num">{n0(tot.head)}</td><td className="num">{n0(tot.weight)}</td><td className="num">{tot.head ? n1(tot.weight / tot.head) : ''}</td><td colSpan={4} /></tr>
               </tfoot>
             )}
           </table>
@@ -169,6 +174,74 @@ function Summary({ title, rows, keyOf }: { title: string; rows: ShipResult[]; ke
         </tbody>
       </table>
     </Card>
+  );
+}
+
+/* ---------- 사육현황 연결 (선입선출) ---------- */
+const lotName = (l: LotRec) => `${l.farm}${l.barn ? ` ${l.barn}${/동$/.test(l.barn) ? '' : '동'}` : ''}`;
+
+function LinkCell({ r, lots, onPick }: { r: ShipResult; lots: LotRec[]; onPick: () => void }) {
+  if (!r.link) return <span className="text-[var(--muted)]" title="이 기능 전 기록 (사육현황에는 엑셀 이관분으로 들어 있음)">기존</span>;
+  if (r.link === 'ask') return <button className="btn btn-xs btn-warn" onClick={onPick}>구간 확인</button>;
+  if (r.link === 'none') return <button className="link-txt text-[var(--muted)]" onClick={onPick}>연결 안 함</button>;
+  const al = (r.alloc ?? []).filter((a) => a.count > 0);
+  if (!al.length) return <span className="text-[var(--muted)]" title="사육현황(경기북부)에 재고가 있는 이 농장 구간이 없습니다">—</span>;
+  const byId = new Map(lots.map((l) => [l.id, l]));
+  return (
+    <button className="link-txt" onClick={onPick} title="눌러서 구간 바꾸기">
+      {al.map((a) => { const l = byId.get(a.lot); return l ? `${lotName(l)}${al.length > 1 || a.count !== r.head ? ` ${a.count}` : ''}` : '?'; }).join(', ')}
+      {r.link === 'set' ? ' ✎' : ''}
+    </button>
+  );
+}
+
+/** 구간 확인: 남은 재고가 2차 정도일 때(또는 직접 바꿀 때) 어느 구간에 몇 두 넣을지 */
+function LinkPanel({ ym, rows, lots, pick, onClose }: { ym: string; rows: ShipResult[]; lots: LotRec[]; pick: string | null; onClose: () => void }) {
+  const asks = rows.filter((r) => r.link === 'ask' || r.id === pick);
+  if (!asks.length) return null;
+  return (
+    <Card title={`구간 확인 · ${asks.filter((r) => r.link === 'ask').length}건`}>
+      <p className="mb-2 text-[13px] text-[var(--muted)]">가장 먼저 들어온 구간의 재고가 2차 정도 남아 자동으로 넣지 않았습니다. 구간별 두수를 확인하고 「확정」을 누르세요. (칸에는 선입선출 제안값이 들어 있습니다)</p>
+      <div className="flex flex-col gap-3">
+        {asks.map((r) => <LinkEditor key={r.id + (r.allocKey ?? '')} ym={ym} r={r} lots={lots} onDone={onClose} />)}
+      </div>
+    </Card>
+  );
+}
+
+function LinkEditor({ ym, r, lots, onDone }: { ym: string; r: ShipResult; lots: LotRec[]; onDone: () => void }) {
+  const { editResults, params } = useStore();
+  const now = today();
+  const own = new Map((r.link === 'auto' || r.link === 'set' ? r.alloc ?? [] : []).map((a) => [a.lot, a.count]));
+  const cands = lots
+    .filter((l) => l.region === '경기북부' && l.farm === r.farm.trim())
+    .map((l) => ({ l, stock: derive(l, params, now).stock + (own.get(l.id) ?? 0) }))
+    .filter((x) => x.stock > 0 || own.has(x.l.id))
+    .sort((a, b) => a.l.inDate.localeCompare(b.l.inDate));
+  const init = new Map((r.alloc ?? []).map((a) => [a.lot, a.count]));
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(cands.map((c) => [c.l.id, String(init.get(c.l.id) ?? '')])));
+  const total = Object.values(vals).reduce((s, v) => s + (Number(v) || 0), 0);
+  const save = (alloc: ResultAlloc[] | null) =>
+    editResults(ym, (rs) => rs.map((x) => (x.id === r.id ? (alloc ? { ...x, link: 'set' as const, alloc, allocKey: keyOf(x) } : { ...x, link: 'none' as const, alloc: [] }) : x)), alloc ? '사육현황 출하 기록에 넣었습니다.' : '사육현황에 넣지 않기로 했습니다.').then(onDone).catch(() => {});
+  return (
+    <div className="linkbox">
+      <div className="font-bold">{dayLabel(r.date)} {r.farm} {n0(r.head || 0)}두 <span className="font-normal text-[var(--muted)]">{r.plant}</span></div>
+      {!cands.length && <p className="text-[13px] text-[var(--muted)]">사육현황(경기북부)에 재고가 있는 {r.farm || '이 농장'} 구간이 없습니다.</p>}
+      <div className="flex flex-wrap gap-2">
+        {cands.map(({ l, stock }) => (
+          <label key={l.id} className="linkopt">
+            <span><b>{lotName(l)}</b> <span className="text-[var(--muted)]">{md(l.inDate)} 전입 · 재고 {n0(stock)}두</span></span>
+            <input className="inp" inputMode="numeric" value={vals[l.id] ?? ''} onChange={(e) => setVals({ ...vals, [l.id]: e.target.value.replace(/[^\d]/g, '') })} aria-label={`${lotName(l)} 두수`} />
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn btn-dark btn-sm" disabled={!cands.length || total <= 0} onClick={() => save(cands.map(({ l }) => ({ lot: l.id, count: Number(vals[l.id]) || 0 })).filter((a) => a.count > 0))}>확정</button>
+        <span className={`text-[13px] ${total !== (r.head || 0) ? 'font-bold text-[#d64541]' : 'text-[var(--muted)]'}`}>합계 {n0(total)}두 / 출하 {n0(r.head || 0)}두</span>
+        <button className="btn btn-line btn-sm ml-auto" onClick={() => save(null)}>사육현황에 넣지 않음</button>
+        {r.link !== 'ask' && <button className="btn btn-ghost btn-sm" onClick={onDone}>닫기</button>}
+      </div>
+    </div>
   );
 }
 
@@ -295,7 +368,7 @@ function PhotoImport({ sample, maxImgs, known, existing, onAdd, onClose }: {
   const set = (i: number, p: Partial<Draft>) => setDrafts((d) => d!.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const picked = drafts?.filter((d) => d.pick) ?? [];
   const apply = async () => {
-    await onAdd(picked.map(({ dup: _d, pick: _p, ...r }) => ({ ...r, id: newId('s') })));
+    await onAdd(picked.map(({ dup: _d, pick: _p, ...r }) => ({ ...r, id: newId('s'), link: 'auto' as const })));
     notify(`${picked.length}건을 출하실적에 넣었습니다.`);
     onClose();
   };

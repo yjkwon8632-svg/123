@@ -165,7 +165,16 @@ export interface ShipResult {
   weight: number | null; // 중량(kg)
   driver: string; // 출하기사
   plant: string; // 도축장(구매처)
+  /**
+   * 사육현황 출하 기록 연결 (선입선출).
+   * 없음 = 이 기능 전 기록(엑셀 이관분과 겹쳐 연결 안 함) · auto = 자동 · ask = 구간 확인 필요 · set = 직접 정함 · none = 연결 안 함
+   */
+  link?: 'auto' | 'ask' | 'set' | 'none';
+  alloc?: ResultAlloc[]; // 구간별 두수 (ask 일 때는 제안값)
+  allocKey?: string; // 배정할 때의 농장|두수 (바뀌면 다시 배정)
 }
+
+export interface ResultAlloc { lot: string; count: number }
 
 /** 한 달 출하실적. id = YYYY-MM */
 export interface ResultMonth {
