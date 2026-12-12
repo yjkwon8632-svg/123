@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { n0 } from '../lib/calc';
 import { md, today } from '../lib/date';
@@ -17,7 +17,7 @@ const blank = (n: number) => (n ? n0(n) : '');
 
 /** 원료돈계획 업무: 경기북부 농가별 주간 원료돈 수급계획 (이번 달 + 두 달) */
 export function RawPlanPage() {
-  const { lots, params, loaded, raws, rawsLoaded, setRawCell, snapRaw } = useStore();
+  const { lots, params, loaded, raws, setRawCell } = useStore();
   const now = today();
   const [start, setStart] = useState(now.slice(0, 7));
   const [mode, setMode] = useState<Mode>('cmp');
@@ -26,8 +26,8 @@ export function RawPlanPage() {
 
   const mine = (farm: string, ym: string, sun: string) => raws[ym]?.cells[farm]?.[sun] ?? null;
   const curYm = now.slice(0, 7);
-  // 이번 달(과 지난 달)은 고정해 둔 값, 다음 달부터는 사육현황으로 실시간 계산
-  const fixed = (ym: string) => ym <= curYm && !!raws[ym]?.calcSnap;
+  // 고정한 달(제출하는 날 Claude 에게 '○월 고정해줘'라고 하면 고정)은 그 값, 나머지는 사육현황으로 실시간 계산
+  const fixed = (ym: string) => !!raws[ym]?.calcSnap;
   const liveOf = (farm: string, key: string) => calc.cells.get(farm)?.get(key) ?? 0;
   const cv = (farm: string, key: string) => {
     const [ym, sun] = key.split('|');
@@ -42,16 +42,6 @@ export function RawPlanPage() {
     return list.filter((f) => months.some((m) => m.cols.some((c) => cv(f, c.key) || mine(f, m.ym, c.sun))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [calc, raws, months]);
-
-  // 달이 바뀌면 그 달 클로드 계획을 처음 연 때의 사육현황으로 고정
-  useEffect(() => {
-    if (!loaded || !rawsLoaded || !lots.length || raws[curYm]?.calcSnap) return;
-    const m = planMonths(curYm, 1)[0];
-    const out: Record<string, Record<string, number>> = {};
-    for (const f of calc.order) for (const c of m.cols) { const v = calc.cells.get(f)?.get(c.key); if (v) (out[f] ??= {})[c.sun] = v; }
-    snapRaw(curYm, out).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, rawsLoaded, lots.length, curYm, raws[curYm]?.calcSnap]);
 
   if (!loaded) return <p className="py-20 text-center text-[var(--muted)]">데이터를 불러오는 중…</p>;
 
@@ -75,7 +65,7 @@ export function RawPlanPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[clamp(26px,4vw,36px)] leading-tight font-bold">원료돈 수급계획 · 경기북부</h1>
-          <p className="text-sm text-[var(--muted)]">사육현황으로 만든 클로드 계획(이번 달 고정 · 다음 두 달 실시간)과 직접 세운 계획을 농가별·주별로 비교합니다.</p>
+          <p className="text-sm text-[var(--muted)]">사육현황으로 만든 클로드 계획(제출한 달은 고정 · 나머지는 실시간)과 직접 세운 계획을 농가별·주별로 비교합니다.</p>
         </div>
         <div className="weeknav">
           <button className="btn btn-line btn-sm" onClick={() => setStart(addMonths(start, -1))} aria-label="이전 달">◀</button>
@@ -169,7 +159,7 @@ export function RawPlanPage() {
           </table>
         </div>
         <ul className="mt-3 list-disc pl-5 text-[12.5px] leading-relaxed text-[var(--muted)]">
-          <li>클로드 계획: <b>이번 달은 고정</b>(달이 바뀐 뒤 처음 열 때의 사육현황으로 계산해 그대로 둠), <b>다음 두 달은 실시간</b>(사육현황 출하 실적 + 자동 출하 예정, 입력하면 바로 바뀜)입니다.</li>
+          <li>클로드 계획: <b>「고정」</b> 달은 제출한 날의 사육현황으로 계산해 그대로 둔 값, <b>「실시간」</b> 달은 사육현황(출하 실적 + 자동 출하 예정)으로 바로바로 다시 계산한 값입니다. 제출하는 날 Claude 에게 「○월 고정해줘」라고 하면 고정합니다.</li>
           <li>주는 일~토. 달이 걸친 주는 두 달에 모두 나오고, 날짜가 속한 달로 나눕니다. (n일) = 그 달 출하일 수(공휴일 제외).</li>
           <li>「내 계획 입력」에서 칸을 고치면 바로 저장됩니다. 흐린 숫자는 클로드 계획입니다.</li>
         </ul>

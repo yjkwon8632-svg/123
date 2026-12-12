@@ -54,3 +54,9 @@ npm install
 npm run dev
 npm run build   # dist/ 를 아티팩트로 배포
 ```
+
+## 원료돈계획: 달 고정(확정) 절차
+- 사용자가 제출하는 날 "○월 고정해줘" 또는 "○월 확정"이라고 하면, 그 시점의 사육현황(공유 DB `lots`)으로
+  `src/lib/rawplan.ts`의 `calcRaw`를 돌려 `rawplans/{YYYY-MM}` 문서의 `calcSnap`(농가 → 주 일요일 → 두수)과 `calcAt`에 저장한다.
+- `calcSnap`이 있는 달은 화면에 「고정」으로 표시되고 사육현황이 바뀌어도 그대로다. 없는 달은 「실시간」으로 계산한다.
+- 자동 고정은 하지 않는다.
