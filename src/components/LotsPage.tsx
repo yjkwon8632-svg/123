@@ -6,6 +6,7 @@ import { isDate, md, today, weekNo, weekSat, weekSun, ymd } from '../lib/date';
 import type { LotRec, Vaccines } from '../types';
 import { VAX, dueLabel, parseDay } from '../lib/vax';
 import { Chip, CommitInput } from './ui';
+import { saveFile } from '../lib/share';
 
 type Filter = 'open' | 'settled' | 'all';
 type Mode = 'loss' | 'summary';
@@ -67,6 +68,7 @@ export function LotsPage({ openLot }: { openLot: (id: string) => void }) {
             {farms.map((f) => <option key={f}>{f}</option>)}
           </select>
           <input className="inp w-40" placeholder="검색" value={q} onChange={(e) => setQ(e.target.value)} aria-label="검색" />
+          <FarmExcelButton />
           {mode === 'loss' && (
             <label className="refdate">
               <span>입력 기준일</span>
@@ -366,4 +368,24 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
       </div>
     </div>
   );
+}
+
+/** 사육현황 엑셀 저장: 사용자 파일(경기북부 시트) 그대로에 대시보드 내용을 채움 */
+function FarmExcelButton() {
+  const { lots, params, notify } = useStore();
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const { buildFarmXlsx, hasFarmTemplate } = await import('../lib/farmXlsx');
+      if (!(await hasFarmTemplate())) { notify('사육현황 엑셀 양식이 없습니다.', 'err'); return; }
+      const now = today();
+      const { blob, problems } = await buildFarmXlsx(lots.filter((l) => l.region === '경기북부'), params, now);
+      const res = await saveFile(blob, `0.${now.slice(0, 4)}년 사육현황_권영제.xlsx`);
+      if (res === 'host') notify('이 화면에서는 파일 저장이 막혀 있습니다. 브라우저로 열어 다시 해보세요.', 'err');
+      else if (res === 'saved') notify(problems.length ? `저장했습니다. 확인할 점: ${problems.join(' / ')}` : '엑셀 파일을 저장했습니다.', problems.length ? 'err' : 'ok');
+    } catch { notify('엑셀 파일을 만들지 못했습니다.', 'err'); }
+    finally { setBusy(false); }
+  };
+  return <button type="button" className="btn btn-line btn-sm ml-auto" onClick={save} disabled={busy} title="바탕화면 사육현황 파일과 같은 모양(경기북부 시트)으로 저장">{busy ? '만드는 중…' : '엑셀 파일 저장'}</button>;
 }

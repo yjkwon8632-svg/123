@@ -44,3 +44,17 @@ export const SEND_MSG: Record<SendResult, string> = {
   host: '이 앱에서는 파일 저장이 안 됩니다. 크롬 같은 인터넷 브라우저로 claude.ai에 들어가서 다시 해보세요.',
   no: '이 화면에서는 보내기·저장이 막혀 있습니다. 그림을 크게 띄워 화면 캡처해서 카톡으로 보내세요.',
 };
+
+/** 파일 저장: claude.ai 저장 기능, 안 되면 브라우저 다운로드 */
+export async function saveFile(blob: Blob, fileName: string): Promise<SendResult> {
+  const res = await saveImage(blob, fileName);
+  if (res !== 'no') return res;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return 'saved';
+}
