@@ -343,3 +343,10 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .rawplan td.cell { padding: 2px; }
 .rawplan td.cell .inp { width: 100%; min-width: 46px; min-height: 30px; padding: 2px 4px; text-align: right; font-size: 13px; background: var(--soft); border-color: transparent; }
 .rawplan td.cell .inp::placeholder { color: var(--muted); opacity: .5; }
+.rp-months { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.rp-mbox { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.rp-mbox.done { background: var(--green-soft); border-color: transparent; }
+.rp-due { padding: 10px 14px; border-radius: 12px; background: var(--soft); font-size: 14px; }
+.rp-due.hot { background: #fde2e1; color: #b3261e; font-weight: 700; }
+.rp-due.ok { background: var(--green-soft); font-weight: 600; }
+.rawplan td.cell .inp:disabled { background: transparent; color: inherit; -webkit-text-fill-color: currentColor; opacity: 1; }

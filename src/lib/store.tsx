@@ -142,6 +142,10 @@ interface Store {
   raws: Record<string, RawPlan>;
   /** 내 원료돈 계획 한 칸 고치기 (n=null 이면 지움) */
   setRawCell(ym: string, farm: string, sun: string, n: number | null): Promise<void>;
+  /** 빈 칸만 채움 (제출 전) */
+  fillRaw(ym: string, cells: Record<string, Record<string, number>>): Promise<void>;
+  /** 회사 제출: 잠금 + 그때의 클로드 계산 저장 */
+  submitRaw(ym: string, calcSnap: Record<string, Record<string, number>>): Promise<void>;
   toasts: Toast[];
   notify(text: string, tone?: 'ok' | 'err'): void;
 }
@@ -246,6 +250,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     raws,
     setRawCell: (ym, farm, sun, n) => run(`raw:${ym}`, async () => {
       const cur = rawsRef.current[ym] ?? { ym, cells: {}, updatedAt: '', updatedBy: '' };
+      if (cur.submitted) { notify('제출한 달은 고칠 수 없습니다.', 'err'); return; }
       const row = { ...(cur.cells[farm] ?? {}) };
       if (n == null) delete row[sun]; else row[sun] = n;
       const cells = { ...cur.cells, [farm]: row };
@@ -254,6 +259,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await backend.current!.saveRaw(ym, next);
       rawsRef.current = { ...rawsRef.current, [ym]: next };
     }),
+    fillRaw: (ym, add) => run(`raw:${ym}`, async () => {
+      const cur = rawsRef.current[ym] ?? { ym, cells: {}, updatedAt: '', updatedBy: '' };
+      if (cur.submitted) return;
+      const cells = { ...cur.cells };
+      for (const [f, row] of Object.entries(add)) {
+        const r = { ...(cells[f] ?? {}) };
+        for (const [sun, n] of Object.entries(row)) if (r[sun] == null && n) r[sun] = n;
+        if (Object.keys(r).length) cells[f] = r;
+      }
+      const next = { ...cur, ym, cells, ...stamp() };
+      await backend.current!.saveRaw(ym, next);
+      rawsRef.current = { ...rawsRef.current, [ym]: next };
+    }, '빈 칸을 클로드 계산으로 채웠습니다.'),
+    submitRaw: (ym, calcSnap) => run(`raw:${ym}`, async () => {
+      const cur = rawsRef.current[ym] ?? { ym, cells: {}, updatedAt: '', updatedBy: '' };
+      if (cur.submitted) return;
+      const st = stamp();
+      const next = { ...cur, ym, submitted: true, submittedAt: st.updatedAt, submittedBy: st.updatedBy, calcSnap, ...st };
+      await backend.current!.saveRaw(ym, next);
+      rawsRef.current = { ...rawsRef.current, [ym]: next };
+    }, `${Number(ym.slice(5))}월 원료돈 계획을 제출했습니다. 이제 고칠 수 없습니다.`),
   }), [lots, params, conn, loaded, user, toasts, notify, run, stamp, weeks, raws]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
