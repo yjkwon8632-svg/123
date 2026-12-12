@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { SEND_MSG, saveImage } from '../lib/share';
 import { n0 } from '../lib/calc';
-import { monthWeeks, weekName } from '../lib/week';
+import { monthWeeks, weekName, workDays } from '../lib/week';
+import { addDays, md } from '../lib/date';
 import type { ShipWeek, TeamNums } from '../types';
 import { Card, CommitInput } from './ui';
 
@@ -79,6 +80,7 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
   const r = useReport(weeks, sun);
   const mw = monthWeeks(weekName(sun).ym);
   const [img, setImg] = useState(false);
+  const [plan, setPlan] = useState(false);
   const wk = weeks[sun];
 
   const save = (key: string, k: keyof TeamNums, v: string) => {
@@ -93,7 +95,12 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
   return (
     <Card
       title={`원료돈 주간 보고 · 1팀`}
-      right={<button className="btn btn-dark btn-sm" onClick={() => setImg(true)}>보고용 표 만들기</button>}
+      right={
+        <span className="flex flex-wrap gap-2">
+          <button className="btn btn-line btn-sm" onClick={() => setPlan(true)}>{r.month}월 원료돈 계획</button>
+          <button className="btn btn-dark btn-sm" onClick={() => setImg(true)}>보고용 표 만들기</button>
+        </span>
+      }
     >
       <div className="rr-weeks" role="tablist" aria-label="보고 주차">
         {mw.map((s) => (
@@ -116,6 +123,7 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
         대비 = 확정 − 요청/원료돈. 누계는 이 달 1주부터 {r.n}주까지 합계입니다. 1팀 합계 = 음성(동복) + 음성(신) + 경기북부(외).
       </p>
       {img && <ReportImage r={r} onClose={() => setImg(false)} />}
+      {plan && <MonthPlan ym={weekName(sun).ym} cur={sun} onPick={(s) => { setSun(s); setPlan(false); }} onClose={() => setPlan(false)} />}
     </Card>
   );
 }
@@ -269,6 +277,63 @@ function ReportImage({ r, onClose }: { r: Report; onClose: () => void }) {
           <span>화면 캡처 후 카톡으로 보내세요 · 누르면 닫힘</span>
         </div>
       )}
+    </div>
+  );
+}
+
+/** 월간 원료돈 계획: 경기북부(외) 주차별 원료돈 · 요청 · 확정 한눈에 */
+function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPick: (sun: string) => void; onClose: () => void }) {
+  const { weeks, patchWeek } = useStore();
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, [onClose]);
+  const list = monthWeeks(ym).map((s) => ({ s, name: weekName(s), days: workDays(s), v: pick(weeks[s], 'gn') }));
+  const tot = list.map((x) => x.v).reduce(addT, BLANK);
+  const days = list.reduce((a, x) => a + x.days, 0);
+  // 합계 대비는 확정이 들어간 주만 더함 (앞으로의 주는 빼고)
+  const sumD = (f: (v: TeamNums) => number | null) => list.map((x) => f(x.v)).reduce<number | null>((a, b) => addN(a, b), null);
+  const month = Number(ym.slice(5));
+  const diffTd = (x: number | null) => <td className={`num ${x != null && x < 0 ? 'neg' : ''}`}>{fmtDiff(x)}</td>;
+  return (
+    <div className="sheet-back" onClick={onClose} role="dialog" aria-modal="true" aria-label={`${month}월 원료돈 계획`}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-bar">
+          <b className="mr-auto">{month}월 원료돈 계획 · 경기북부(외)</b>
+          <button className="btn btn-ghost btn-sm" onClick={onClose}>닫기</button>
+        </div>
+        <div className="px-4 pb-4">
+          <table className="tbl fit rawrep monthplan">
+            <thead>
+              <tr><th>주차</th><th>기간</th><th>출하일</th><th>원료돈</th><th>요청</th><th>확정</th><th>요청대비</th><th>원료돈대비</th></tr>
+            </thead>
+            <tbody>
+              {list.map(({ s, name, days, v }) => (
+                <tr key={s} className={s === cur ? 'cur' : ''}>
+                  <td><button className="link font-bold" onClick={() => onPick(s)} title="이 주 보고 보기">{name.n}주</button></td>
+                  <td className="text-[13px]">{md(s)} ~ {md(addDays(s, 6))}</td>
+                  <td className="num">{days}일</td>
+                  <td className="cell"><CommitInput type="number" value={v.raw ?? ''} onCommit={(x) => patchWeek(s, () => ({ raw: num(x) })).catch(() => {})} aria-label={`${name.n}주 원료돈`} /></td>
+                  <td className="num">{fmt(v.req)}</td>
+                  <td className="num">{fmt(v.conf)}</td>
+                  {diffTd(dReq(v))}
+                  {diffTd(dRaw(v))}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="rr-sum">
+                <td>합계</td><td /><td className="num">{days}일</td>
+                <td className="num">{fmt(tot.raw)}</td><td className="num">{fmt(tot.req)}</td><td className="num">{fmt(tot.conf)}</td>
+                {diffTd(sumD(dReq))}
+                {diffTd(sumD(dRaw))}
+              </tr>
+            </tfoot>
+          </table>
+          <p className="mt-2 text-[12px] text-[var(--muted)]">원료돈 칸은 바로 고칠 수 있습니다. 요청·확정은 주간 보고 표에서 넣은 값입니다. 주차를 누르면 그 주 보고를 봅니다.</p>
+        </div>
+      </div>
     </div>
   );
 }
