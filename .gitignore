@@ -28,3 +28,4 @@ dist-ssr
 
 # 사용자 엑셀 양식 (회사 자료라 저장소에 올리지 않음, 빌드에만 포함)
 src/templates
+out
