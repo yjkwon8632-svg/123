@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useStore } from '../lib/store';
-import { derive, groupLabel, n0, nextShipLabel, pct } from '../lib/calc';
+import { derive, groupLabel, n0, nextShipLabel, pct, survCls } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
 import { BarList, Card, Kpi } from './ui';
 import { shipDelay } from '../lib/plan';
@@ -106,7 +106,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
                     <td>{ymd(l.inDate)}</td>
                     <td className="r num">{x.age}</td>
                     <td className="r num">{n0(x.stock)}</td>
-                    <td className={`r num ${x.survival < params.survivalCut ? 'warn' : ''}`}>{pct(x.survival)}</td>
+                    <td className="r num"><span className={survCls(x.survival)}>{pct(x.survival)}</span></td>
                     <td>{ymd(x.firstShip)} <span className={`tag ${dd <= 0 ? 'tag-hot' : dd <= 14 ? 'tag-soon' : ''}`}>{dd <= 0 ? '출하기' : `D-${dd}`}</span></td>
                     <td className="r num">{n0(x.expected)}</td>
                     <td className="font-medium text-[var(--green)]">{nextShipLabel(x)}</td>

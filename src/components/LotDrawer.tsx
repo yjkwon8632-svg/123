@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from '../lib/store';
-import { derive, lotLabel, monthLabel, n0, n1, newId, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
+import { derive, lotLabel, monthLabel, n0, n1, newId, pct, survCls, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
 import { isDate, md, today, weekSat, weekSun, weekday, ymd } from '../lib/date';
 import { SHIP_TYPES } from '../types';
 import type { Lot, LotRec, ShipType } from '../types';
@@ -55,7 +55,7 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
             ].map(([k, v]) => (
               <div key={k} className="bg-[var(--bg)] px-3 py-2.5">
                 <div className="text-[12px] text-[var(--muted)]">{k}</div>
-                <div className="num text-lg font-semibold">{v}</div>
+                <div className={`num text-lg font-semibold ${k === '육성율' ? survCls(x.survival) : ''}`}>{v}</div>
               </div>
             ))}
           </div>

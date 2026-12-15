@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { derive, lotLabel, monthLabel, n0, n1, nextShipLabel, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
+import { survCls, derive, lotLabel, monthLabel, n0, n1, nextShipLabel, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
 import type { Derived } from '../lib/calc';
 import { isDate, md, today, weekNo, weekSat, weekSun, ymd } from '../lib/date';
 import type { LotRec, Vaccines } from '../types';
@@ -136,7 +136,7 @@ function FarmCell({ rows, i }: { rows: Row[]; i: number }) {
       <div className="font-bold">{r.l.farm}</div>
       {stock > 0 && <div className="text-[12px] text-[var(--muted)]">재고 {n0(stock)}</div>}
       {net > 0 && (
-        <div className="farm-surv" title="(출하 + 현재고) ÷ 실정산">육성율 {pct(alive / net)}</div>
+        <div className={`farm-surv ${survCls(alive / net) ? 'bad' : ''}`} title="(출하 + 현재고) ÷ 실정산 · 95% 미만은 붉게">육성율 {pct(alive / net)}</div>
       )}
     </td>
   );
@@ -198,7 +198,7 @@ function MonthSummary({ rows, month }: { rows: Row[]; month: string }) {
         {items.map(([k, v, sub]) => (
           <div key={k}>
             <div className="text-[13px] opacity-75">{k}</div>
-            <div className="num text-2xl font-bold">{v}</div>
+            <div className={`num text-2xl font-bold ${k === '육성율' && t.net ? survCls((t.ship + t.stock) / t.net) : ''}`}>{v}</div>
             {sub && <div className="text-[12px] opacity-75">{sub}</div>}
           </div>
         ))}
@@ -353,7 +353,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <td className="num">{n0(x.loss)}<div className={`sub ${x.lossRate > 1 - params.survivalCut ? 'warn' : ''}`}>{pct(x.lossRate)}</div></td>
                 <td className="num">{n0(x.ship)}</td>
                 <td className="num font-semibold">{n0(x.stock)}</td>
-                <td className="num">{pct(x.survival)}</td>
+                <td className="num"><span className={survCls(x.survival)}>{pct(x.survival)}</span></td>
                 {VAX.map((v) => <VaxCell key={v.key} l={l} k={v.key} active={x.active} now={today()} />)}
                 <td>{x.active ? md(x.firstShip) : ''}</td>
                 <td className="num">{x.active ? n0(x.expected) : ''}</td>

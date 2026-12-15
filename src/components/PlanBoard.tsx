@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useStore } from '../lib/store';
-import { derive, lotLabel, n0, pct } from '../lib/calc';
+import { derive, lotLabel, n0, pct, survCls } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
 import type { PlanEntry } from '../types';
 
@@ -67,7 +67,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
                 <tr key={l.id}>
                   <td className="lotcol" title={`전입 ${ymd(l.inDate)} · 첫출하 예상 ${md(x.firstShip)} · 출하 실적 ${n0(x.ship)}두 · 육성율 ${pct(x.survival)}`}>
                     <button className="link font-medium" onClick={() => openLot(l.id)}>{lotLabel(l)}</button>
-                    <div className="sub">재고 {n0(x.stock)} · 육성율 {pct(x.survival)}</div>
+                    <div className="sub">재고 {n0(x.stock)} · 육성율 <span className={survCls(x.survival)}>{pct(x.survival)}</span></div>
                     <div className="sub">첫출하 {md(x.firstShip)}{x.ship ? ` · 실적 ${n0(x.ship)}` : ''}</div>
                   </td>
                   <td className="num font-semibold">{n0(x.expected)}</td>

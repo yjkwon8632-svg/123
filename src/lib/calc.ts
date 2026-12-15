@@ -74,6 +74,9 @@ export function derive(lot: LotRec, p: Params, now: string): Derived {
 export const n0 = (v: number) => (Math.round(v) || 0).toLocaleString('ko-KR');
 export const n1 = (v: number) => v.toLocaleString('ko-KR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 export const pct = (v: number, d = 1) => `${(v * 100).toFixed(d)}%`;
+/** 육성율 95% 미만이면 붉게 표시 */
+export const SURV_BAD = 0.95;
+export const survCls = (v: number) => (v > 0 && v < SURV_BAD ? 'surv-bad' : '');
 
 export const lotLabel = (l: LotRec) => `${l.farm}${l.barn ? ` ${l.barn}` : ''}`;
 
