@@ -55,8 +55,8 @@ export function LotsPage({ openLot }: { openLot: (id: string) => void }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="seg" role="group" aria-label="보기">
-            <button type="button" className={mode === 'loss' ? 'on' : ''} onClick={() => setMode('loss')}>주차별 폐사 입력</button>
             <button type="button" className={mode === 'summary' ? 'on' : ''} onClick={() => setMode('summary')}>현황 요약</button>
+            <button type="button" className={mode === 'loss' ? 'on' : ''} onClick={() => setMode('loss')}>주차별 폐사 입력</button>
           </div>
           <Chip active={filter === 'open'} onClick={() => setFilter('open')}>정산 전</Chip>
           <Chip active={filter === 'settled'} onClick={() => setFilter('settled')}>정산 완료</Chip>
