@@ -245,7 +245,7 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
               const refWeek = weekNo(l.inDate, refDate);
               const showRef = refWeek >= 1 && (live || refWeek <= x.endWeek);
               return (
-                <tr key={l.id} className={x.settled ? 'dim' : ''}>
+                <tr key={l.id} className={`${x.settled ? 'dim' : ''} ${x.stock <= 0 ? 'empty' : ''}`}>
                   <FarmCell rows={rows} i={i} />
                   <td><button className="link" onClick={() => openLot(l.id)} title={`상세 열기 · ${l.groupName}`}>{shortGroup(l.groupName) || '그룹명 없음'}</button></td>
                   <td className="font-medium">
@@ -341,7 +341,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
           </thead>
           <tbody>
             {rows.map(({ l, x }, i) => (
-              <tr key={l.id} onClick={() => openLot(l.id)} className={`cursor-pointer ${x.settled ? 'dim' : ''}`}>
+              <tr key={l.id} onClick={() => openLot(l.id)} className={`cursor-pointer ${x.settled ? 'dim' : ''} ${x.stock <= 0 ? 'empty' : ''}`}>
                 <FarmCell rows={rows} i={i} />
                 <td>{shortGroup(l.groupName)}</td>
                 <td className="font-medium">{l.barn}</td>

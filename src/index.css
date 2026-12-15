@@ -370,3 +370,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .tbl.fit.wk-res { min-width: 0; }
 .wk-res th:first-child { width: 128px; }
 .wk-res td:first-child { white-space: nowrap; overflow: visible; }
+
+/* 현재고 0 이 된 구간: 연한 분홍 */
+.tbl tr.empty td:not(.farmcell) { background: #fbe0e9; }
+.tbl tbody tr.empty:hover td:not(.farmcell) { background: #f7cfdd; }
