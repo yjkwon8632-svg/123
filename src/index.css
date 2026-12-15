@@ -371,6 +371,8 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .wk-res th:first-child { width: 128px; }
 .wk-res td:first-child { white-space: nowrap; overflow: visible; }
 
-/* 현재고 0 이 된 구간: 연한 분홍 */
-.tbl tr.empty td:not(.farmcell) { background: #fbe0e9; }
-.tbl tbody tr.empty:hover td:not(.farmcell) { background: #f7cfdd; }
+/* 현재고 0 이 된 구간: 분홍 배경 + 진한 장밋빛 글자 */
+.tbl tr.empty td:not(.farmcell) { background: light-dark(#f9d3e0, #4a1f2e); color: light-dark(#a3123f, #ffb3cb); }
+.tbl tbody tr.empty:hover td:not(.farmcell) { background: light-dark(#f4bdd0, #5a2638); }
+.tbl tr.empty td:not(.farmcell) .sub, .tbl tr.empty td:not(.farmcell) .link, .tbl tr.empty td:not(.farmcell) b { color: light-dark(#a3123f, #ffb3cb); }
+.lossgrid tr.empty .cell .inp { background: light-dark(#fbe4ec, #3d1a27); color: light-dark(#a3123f, #ffb3cb); }
