@@ -7,6 +7,7 @@ import type { LotRec, Vaccines } from '../types';
 import { VAX, dueLabel, parseDay } from '../lib/vax';
 import { Chip, CommitInput } from './ui';
 import { saveFile } from '../lib/share';
+import { NewLotForm } from './EntryPage';
 
 type Filter = 'open' | 'settled' | 'all';
 type Mode = 'loss' | 'summary';
@@ -15,6 +16,7 @@ const MK = 'gb-dashboard.lots-mode';
 export function LotsPage({ openLot }: { openLot: (id: string) => void }) {
   const { lots, params } = useStore();
   const [filter, setFilter] = useState<Filter>('open');
+  const [adding, setAdding] = useState(false);
   const [month, setMonth] = useState('');
   const [mode, setModeState] = useState<Mode>(() => { try { return (localStorage.getItem(MK) as Mode) || 'loss'; } catch { return 'loss'; } });
   const setMode = (m: Mode) => { setModeState(m); try { localStorage.setItem(MK, m); } catch { /* 무시 */ } };
@@ -68,6 +70,7 @@ export function LotsPage({ openLot }: { openLot: (id: string) => void }) {
             {farms.map((f) => <option key={f}>{f}</option>)}
           </select>
           <input className="inp w-40" placeholder="검색" value={q} onChange={(e) => setQ(e.target.value)} aria-label="검색" />
+          <button className="btn btn-dark btn-sm" onClick={() => setAdding(true)}>+ 전입 추가</button>
           <FarmExcelButton />
           {mode === 'loss' && (
             <label className="refdate">
@@ -82,6 +85,20 @@ export function LotsPage({ openLot }: { openLot: (id: string) => void }) {
       {month && <MonthSummary rows={rows} month={month} />}
 
       {mode === 'loss' ? <LossGrid rows={rows} openLot={openLot} now={now} refDate={ref} /> : <Summary rows={rows} openLot={openLot} />}
+
+      {adding && (
+        <div className="sheet-back" onClick={() => setAdding(false)} role="dialog" aria-modal="true" aria-label="신규 전입 등록">
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-bar">
+              <b className="mr-auto">신규 전입 등록</b>
+              <button className="btn btn-ghost btn-sm" onClick={() => setAdding(false)}>닫기</button>
+            </div>
+            <div className="px-4 pb-4">
+              <NewLotForm onCreated={(id) => { setAdding(false); setFilter('open'); openLot(id); }} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

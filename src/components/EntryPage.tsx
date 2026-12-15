@@ -117,7 +117,19 @@ export function EntryPage({ openLot }: { openLot: (id: string) => void }) {
   );
 }
 
+/** 다음 그룹명 제안: 농가-연도-순번 (같은 농가·같은 연도 마지막 번호 + 1) */
+export function nextGroupName(lots: Lot[], farm: string, inDate: string) {
+  const f = farm.trim(), y = inDate.slice(0, 4);
+  if (!f || !/^\d{4}$/.test(y)) return '';
+  const nums = lots.filter((l) => l.farm === f).map((l) => l.groupName.match(new RegExp(`-${y}-(\\d+)$`))).filter(Boolean).map((m) => Number(m![1]));
+  return `${f}-${y}-${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(2, '0')}`;
+}
+
 function NewLotCard({ onCreated }: { onCreated: (id: string) => void }) {
+  return <Card title="신규 전입 등록"><NewLotForm onCreated={onCreated} /></Card>;
+}
+
+export function NewLotForm({ onCreated }: { onCreated: (id: string) => void }) {
   const { lots, createLot } = useStore();
   const blank = { farm: '', barn: '', groupName: '', inDate: today(), source: '', headIn: '', claim: '0', inWeight: '', inAge: '' };
   const [f, setF] = useState(blank);
@@ -125,10 +137,11 @@ function NewLotCard({ onCreated }: { onCreated: (id: string) => void }) {
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!f.farm.trim() || !isDate(f.inDate) || !num(f.headIn)) return;
+    const groupName = f.groupName.trim() || nextGroupName(lots, f.farm, f.inDate);
     const id = newId('gb-');
     const lot: Lot = {
       region: '경기북부', order: Math.max(0, ...lots.map((l) => l.order || 0)) + 1,
-      settleMonth: '', endDate: '', groupName: f.groupName.trim(), inDate: f.inDate, farm: f.farm.trim(), barn: f.barn.trim(),
+      settleMonth: '', endDate: '', groupName, inDate: f.inDate, farm: f.farm.trim(), barn: f.barn.trim(),
       vaccines: { fmd: '', apx: '', prrs: '', deworm: '' }, source: f.source.trim(),
       headIn: num(f.headIn), claim: num(f.claim), inWeight: num(f.inWeight), inAge: f.inAge ? num(f.inAge) : null,
       closed: false, closedAge: null, settled: false, adjDays: 0, summerShip: '', memo: '', losses: [], ships: [], plans: [], updatedAt: '', updatedBy: '',
@@ -138,24 +151,27 @@ function NewLotCard({ onCreated }: { onCreated: (id: string) => void }) {
     if (sameFarm.length) lot.order = Math.max(...sameFarm.map((l) => l.order || 0)) + 0.01;
     createLot(id, lot).then(() => { setF(blank); onCreated(id); }).catch(() => {});
   };
+  const sources = [...new Set(lots.map((l) => l.source).filter(Boolean))];
   return (
-    <Card title="신규 전입 등록">
       <form className="grid grid-cols-2 gap-3" onSubmit={save}>
         <Field label="농가명">
           <input className="inp" list="farm-list" required value={f.farm} onChange={(e) => setF({ ...f, farm: e.target.value })} />
           <datalist id="farm-list">{farms.map((x) => <option key={x} value={x} />)}</datalist>
         </Field>
         <Field label="동"><input className="inp" value={f.barn} onChange={(e) => setF({ ...f, barn: e.target.value })} /></Field>
-        <Field label="그룹명"><input className="inp" placeholder="예: 형제파주-2026-15" value={f.groupName} onChange={(e) => setF({ ...f, groupName: e.target.value })} /></Field>
+        <Field label="그룹명"><input className="inp" placeholder={nextGroupName(lots, f.farm, f.inDate) || '예: 형제파주-2026-15'} value={f.groupName} onChange={(e) => setF({ ...f, groupName: e.target.value })} /></Field>
         <Field label="전입일"><input type="date" className="inp" required value={f.inDate} onChange={(e) => setF({ ...f, inDate: e.target.value })} /></Field>
-        <Field label="자돈(출처)"><input className="inp" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} /></Field>
+        <Field label="자돈(출처)">
+          <input className="inp" list="src-list" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} />
+          <datalist id="src-list">{sources.map((x) => <option key={x} value={x} />)}</datalist>
+        </Field>
         <Field label="전입두수"><input className="inp" inputMode="numeric" required value={f.headIn} onChange={(e) => setF({ ...f, headIn: e.target.value })} /></Field>
         <Field label="크레임"><input className="inp" inputMode="numeric" value={f.claim} onChange={(e) => setF({ ...f, claim: e.target.value })} /></Field>
         <Field label="전입체중 합계(kg)"><input className="inp" inputMode="decimal" value={f.inWeight} onChange={(e) => setF({ ...f, inWeight: e.target.value })} /></Field>
         <Field label="전입 일령(선택)"><input className="inp" inputMode="numeric" value={f.inAge} onChange={(e) => setF({ ...f, inAge: e.target.value })} /></Field>
+        <p className="col-span-2 text-[13px] text-[var(--muted)]">그룹명을 비워 두면 회색 글씨(농가-연도-다음 번호)로 저장됩니다. 등록하면 상세 창이 열려 백신·메모를 이어서 넣을 수 있습니다.</p>
         <button className="btn btn-dark col-span-2">전입 등록</button>
       </form>
-    </Card>
   );
 }
 
@@ -178,7 +194,7 @@ function ParamsCard() {
     saveParams({
       targetWeight: Number(p.t) || 114,
       adg: Number(p.a) || 0.95,
-      survivalCut: (Number(p.s) || 96) / 100,
+      survivalCut: (Number(p.s) || 95) / 100,
       truckSize: Number(p.k) || 60,
       firstRate: (Number(p.f) >= 0 && p.f !== '' ? Number(p.f) : 10) / 100,
       curve: curve.length ? curve : DEFAULT_PARAMS.curve,
