@@ -115,7 +115,7 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
               </div>
               <ConfirmButton onConfirm={() => { removeLot(lot.id).catch(() => {}); onClose(); }}>이 구간 삭제</ConfirmButton>
             </div>
-            <p className="mt-3 text-[12px] text-[var(--muted)]">마지막 수정: {lot.updatedBy || '-'} · {lot.updatedAt ? new Date(lot.updatedAt).toLocaleString('ko-KR') : '-'}</p>
+            <p className="mt-3 text-[12px] text-[var(--muted)]">마지막 수정: {lot.updatedAt ? new Date(lot.updatedAt).toLocaleString('ko-KR') : '-'}</p>
           </section>
         </div>
       </aside>

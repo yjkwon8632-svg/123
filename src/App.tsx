@@ -43,7 +43,7 @@ const CONN: Record<ConnState, { text: string; cls: string }> = {
 };
 
 function Shell() {
-  const { conn, loaded, lots, user, setUser, toasts } = useStore();
+  const { conn, loaded, lots, toasts } = useStore();
   const [view, setView] = useState<View>(readHash);
   const [lotId, setLotId] = useState<string | null>(null);
 
@@ -80,7 +80,6 @@ function Shell() {
           )}
           <div className="ml-auto flex items-center gap-3 text-[13px]">
             <span className="flex items-center gap-1.5" title={CONN[conn].text}><span className={`dot ${CONN[conn].cls}`} /><span className="hidden md:inline">{CONN[conn].text}</span></span>
-            <input className="inp inp-sm w-28" placeholder="입력자 이름" value={user} onChange={(e) => setUser(e.target.value)} aria-label="입력자 이름" />
           </div>
         </div>
       </header>

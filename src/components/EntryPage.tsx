@@ -104,7 +104,7 @@ export function EntryPage({ openLot }: { openLot: (id: string) => void }) {
                   <li key={l.id}>
                     <button className="flex w-full justify-between gap-3 py-2 text-left text-sm hover:bg-[var(--hover)]" onClick={() => openLot(l.id)}>
                       <span className="font-medium">{lotLabel(l)} <span className="font-normal text-[var(--muted)]">{ymd(l.inDate)}</span></span>
-                      <span className="text-[var(--muted)]">{l.updatedBy} · {new Date(l.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                      <span className="text-[var(--muted)]">{new Date(l.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                     </button>
                   </li>
                 ))}

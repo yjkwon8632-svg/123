@@ -423,7 +423,7 @@ function LossLockBar({ refDate }: { refDate: string }) {
   return (
     <div className="lockbar">
       {lock && (
-        <span className="lock-tag" title={params.lossLockBy ? `${params.lossLockBy} · ${new Date(params.lossLockAt || '').toLocaleString('ko-KR')}` : undefined}>
+        <span className="lock-tag" title={params.lossLockAt ? `마감 ${new Date(params.lossLockAt).toLocaleString('ko-KR')}` : undefined}>
           🔒 {md(lock)}(토)까지 마감 <span className="lock-new">노란 칸 = {md(addDays(lock, -6))}~{md(lock)} 마감분</span>
         </span>
       )}

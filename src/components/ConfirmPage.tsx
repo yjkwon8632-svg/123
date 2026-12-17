@@ -67,7 +67,7 @@ export function ConfirmPage() {
 
       <div className={`confirmbar ${wk.done ? 'done' : ''}`}>
         <span className="font-bold">{wk.done ? '🔒 확정 완료 · 수정 잠김' : '계획 중'}</span>
-        {wk.done && <span className="text-[13px]">{wk.doneBy} · {new Date(wk.doneAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>}
+        {wk.done && <span className="text-[13px]">{new Date(wk.doneAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>}
         <span className="text-[13px] opacity-80">출하 {n0(planT)}두 · {wk.rows.filter((r) => r.plan).length}차{wk.moves.length ? ` · 분양 ${n0(sumOf(wk.moves))}두` : ''}</span>
         <span className="ml-auto flex flex-wrap gap-2">
           <button className="btn btn-dark btn-sm" onClick={() => setDriver(true)} disabled={!wk.rows.length && !wk.moves.length}>기사님용 보기</button>
