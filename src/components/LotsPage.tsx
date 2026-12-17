@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { survCls, derive, lotLabel, monthLabel, n0, n1, nextShipLabel, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
+import { lossLocked, survCls, derive, lotLabel, monthLabel, n0, n1, nextShipLabel, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
 import type { Derived } from '../lib/calc';
-import { isDate, md, today, weekNo, weekSat, weekSun, ymd } from '../lib/date';
+import { addDays, isDate, md, today, weekNo, weekSat, weekStart, weekSun, ymd } from '../lib/date';
 import type { LotRec, Vaccines } from '../types';
 import { VAX, dueLabel, parseDay } from '../lib/vax';
-import { Chip, CommitInput } from './ui';
+import { Chip, CommitInput, ConfirmButton } from './ui';
 import { saveFile } from '../lib/share';
 import { NewLotForm } from './EntryPage';
 
@@ -79,6 +79,7 @@ export function LotsPage({ openLot }: { openLot: (id: string) => void }) {
               {ref !== now && <button type="button" className="link" onClick={() => setRefDate(now)}>오늘로</button>}
             </label>
           )}
+          {mode === 'loss' && <LossLockBar refDate={ref} />}
         </div>
       </div>
 
@@ -209,12 +210,13 @@ function MonthSummary({ rows, month }: { rows: Row[]; month: string }) {
 
 /* ---------- 주차별 폐사 입력 표 (엑셀 손실현황과 같은 배치) ---------- */
 function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: string) => void; now: string; refDate: string }) {
-  const { patchLot } = useStore();
+  const { patchLot, params, notify } = useStore();
   const maps = rows.map(({ l }) => weekLossMap(l));
   const weeksN = Math.min(40, Math.max(1, ...rows.map((r) => r.x.endWeek), ...maps.flatMap((m) => [...m.keys()])));
   const weeks = Array.from({ length: weeksN }, (_, i) => i + 1);
 
   const setWeek = (l: LotRec, w: number, count: number) =>
+    lossLocked(params, l.inDate, w) ? notify('마감된 주차라 고칠 수 없습니다.', 'err') :
     patchLot(l.id, (cur) => weekLossPatch(cur, w, count), `${lotLabel(l)} ${w}주차 폐사 ${count}두 저장`).catch(() => {});
 
   const colSum = (w: number) => maps.reduce((s, m) => s + (m.get(w) || 0), 0);
@@ -258,14 +260,15 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
                   <td className="num">{l.claim ? n0(l.claim) : 0}</td>
                   {weeks.map((w) => {
                     const future = live && w > nowWeek;
+                    const locked = lossLocked(params, l.inDate, w);
                     const v = m.get(w) ?? (w <= x.endWeek ? 0 : '');
                     return (
                       <td
                         key={w}
-                        className={`cell wcol ${showRef && w === refWeek ? 'now' : ''}`}
-                        title={`${w}주차 ${md(weekSun(l.inDate, w))}(일)~${md(weekSat(l.inDate, w))}(토)`}
+                        className={`cell wcol ${showRef && w === refWeek ? 'now' : ''} ${locked ? 'locked' : ''}`}
+                        title={`${w}주차 ${md(weekSun(l.inDate, w))}(일)~${md(weekSat(l.inDate, w))}(토)${locked ? ' · 마감' : ''}`}
                       >
-                        <CommitInput type="number" value={v} disabled={future} onCommit={(s) => setWeek(l, w, Number(s) || 0)} aria-label={`${lotLabel(l)} ${w}주차 폐사`} />
+                        <CommitInput type="number" value={v} disabled={future || locked} onCommit={(s) => setWeek(l, w, Number(s) || 0)} aria-label={`${lotLabel(l)} ${w}주차 폐사`} />
                       </td>
                     );
                   })}
@@ -408,4 +411,32 @@ function FarmExcelButton() {
     finally { setBusy(false); }
   };
   return <button type="button" className="btn btn-line btn-sm ml-auto" onClick={save} disabled={busy} title="바탕화면 사육현황 파일과 같은 모양(경기북부 시트)으로 저장">{busy ? '만드는 중…' : '엑셀 파일 저장'}</button>;
+}
+
+/* ---------- 주차 마감: 누르면 그 주(일~토)까지 폐사 칸 잠금 ---------- */
+function LossLockBar({ refDate }: { refDate: string }) {
+  const { params, setLossLock } = useStore();
+  const sun = weekStart(refDate);
+  const sat = addDays(sun, 6);
+  const lock = params.lossLock || '';
+  const done = !!lock && lock >= sat;
+  return (
+    <div className="lockbar">
+      {lock && (
+        <span className="lock-tag" title={params.lossLockBy ? `${params.lossLockBy} · ${new Date(params.lossLockAt || '').toLocaleString('ko-KR')}` : undefined}>
+          🔒 {md(lock)}(토)까지 마감
+        </span>
+      )}
+      {!done && (
+        <ConfirmButton className="btn-sm btn-lock" armedLabel={`${md(sun)}~${md(sat)} 마감할까요?`} onConfirm={() => setLossLock(sat, `${md(sun)}~${md(sat)} 주차를 마감했습니다. 이 주까지 폐사는 고칠 수 없습니다.`).catch(() => {})}>
+          이번 주 마감 ({md(sun)}~{md(sat)})
+        </ConfirmButton>
+      )}
+      {lock && (
+        <ConfirmButton className="btn-sm" armedLabel="한 주 풀까요?" onConfirm={() => { const prev = addDays(lock, -7); setLossLock(prev < '2000' ? '' : prev, `${md(addDays(lock, -6))}~${md(lock)} 주차 마감을 풀었습니다.`).catch(() => {}); }}>
+          마감 풀기
+        </ConfirmButton>
+      )}
+    </div>
+  );
 }

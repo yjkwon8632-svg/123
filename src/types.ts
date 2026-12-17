@@ -79,6 +79,10 @@ export interface Params {
   firstRate: number; // 첫 주 출하 비율(재고 기준)
   curve: number[]; // 2주차~마지막 주 출하 비율
   lastLoads: number; // 막탕 최대 차수
+  /** 주차별 폐사 마감: 이 토요일(YYYY-MM-DD)까지의 주는 고칠 수 없음 */
+  lossLock?: string;
+  lossLockBy?: string;
+  lossLockAt?: string;
 }
 
 export const DEFAULT_PARAMS: Params = {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from '../lib/store';
-import { derive, lotLabel, monthLabel, n0, n1, newId, pct, survCls, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
+import { derive, lotLabel, monthLabel, n0, n1, newId, pct, survCls, shortGroup, weekLossMap, weekLossPatch, lossLocked } from '../lib/calc';
 import { isDate, md, today, weekSat, weekSun, weekday, ymd } from '../lib/date';
 import { SHIP_TYPES } from '../types';
 import type { Lot, LotRec, ShipType } from '../types';
@@ -125,11 +125,12 @@ export function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) 
 
 /* ---------- 주별 손실 ---------- */
 function LossSection({ lot, week, endWeek, net, loss }: { lot: LotRec; week: number; endWeek: number; net: number; loss: number }) {
-  const { patchLot } = useStore();
+  const { patchLot, params, notify } = useStore();
   const byWeek = weekLossMap(lot);
   const maxW = Math.max(20, Math.min(endWeek, 40), ...byWeek.keys());
 
   const setWeek = (w: number, count: number) =>
+    lossLocked(params, lot.inDate, w) ? notify('마감된 주차라 고칠 수 없습니다.', 'err') :
     patchLot(lot.id, (cur) => weekLossPatch(cur, w, count), `${w}주차 손실 ${count}두 저장`).catch(() => {});
 
   return (
@@ -139,7 +140,7 @@ function LossSection({ lot, week, endWeek, net, loss }: { lot: LotRec; week: num
         {Array.from({ length: maxW }, (_, i) => i + 1).map((w) => (
           <label key={w} className={`wk ${w === week ? 'wk-now' : ''}`}>
             <span title={`${md(weekSun(lot.inDate, w))}~${md(weekSat(lot.inDate, w))}`}>{w}주 <span className="opacity-70">{md(weekSun(lot.inDate, w))}~</span></span>
-            <CommitInput type="number" value={byWeek.get(w) ?? (w <= endWeek ? 0 : '')} disabled={!!week && w > week} onCommit={(v) => setWeek(w, num(v))} className="wk-inp" />
+            <CommitInput type="number" value={byWeek.get(w) ?? (w <= endWeek ? 0 : '')} disabled={(!!week && w > week) || lossLocked(params, lot.inDate, w)} onCommit={(v) => setWeek(w, num(v))} className={`wk-inp ${lossLocked(params, lot.inDate, w) ? 'locked' : ''}`} title={lossLocked(params, lot.inDate, w) ? '마감된 주차' : undefined} />
           </label>
         ))}
       </div>

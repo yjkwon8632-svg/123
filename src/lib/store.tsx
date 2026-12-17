@@ -152,6 +152,8 @@ interface Store {
   createLot(id: string, lot: Lot): Promise<void>;
   removeLot(id: string): Promise<void>;
   saveParams(p: Params): Promise<void>;
+  /** 주차별 폐사 마감일(토요일) 바꾸기. '' 이면 마감 없음 */
+  setLossLock(sat: string, msg: string): Promise<void>;
   weeks: Record<string, ShipWeek>;
   patchWeek(id: string, fn: (w: ShipWeek) => Partial<ShipWeek>, msg?: string): Promise<void>;
   raws: Record<string, RawPlan>;
@@ -262,6 +264,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     createLot: (id, lot) => run(id, () => backend.current!.create(id, { ...lot, ...stamp() }), '새 전입을 등록했습니다.'),
     removeLot: (id) => run(id, () => backend.current!.remove(id), '삭제했습니다.'),
     saveParams: (p) => run('params', () => backend.current!.setParams(p), '기준값을 저장했습니다.'),
+    setLossLock: (sat, msg) => run('params', () => backend.current!.setParams({ ...paramsRef.current, lossLock: sat, ...(sat ? { lossLockBy: user || '미입력', lossLockAt: new Date().toISOString() } : {}) }), msg),
     weeks,
     patchWeek: (id, fn, msg) => run(`week:${id}`, async () => {
       const cur = weeksRef.current[id];

@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { useStore } from '../lib/store';
 import { DEFAULT_PARAMS } from '../types';
 import { derive, lotLabel, n0, newId } from '../lib/calc';
-import { isDate, today, weekNo, ymd } from '../lib/date';
+import { isDate, md, today, weekNo, ymd } from '../lib/date';
 import { LOSS_KINDS, SHIP_TYPES } from '../types';
 import type { Lot, LossKind, ShipType } from '../types';
 import { Card, Field } from './ui';
@@ -11,7 +11,7 @@ import { Card, Field } from './ui';
 const num = (v: string) => Number(v.replace(/,/g, '')) || 0;
 
 export function EntryPage({ openLot }: { openLot: (id: string) => void }) {
-  const { lots, params, patchLot } = useStore();
+  const { lots, params, patchLot, notify } = useStore();
   const now = today();
   const active = useMemo(
     () => lots.map((l) => ({ l, x: derive(l, params, now) })).filter((r) => r.x.active),
@@ -29,6 +29,7 @@ export function EntryPage({ openLot }: { openLot: (id: string) => void }) {
     const c = num(loss.count);
     const l = lots.find((x) => x.id === loss.lot);
     if (!l || !c || !isDate(loss.date)) return;
+    if (loss.kind !== '보험차감' && params.lossLock && loss.date <= params.lossLock) { notify(`${md(params.lossLock)}(토)까지는 폐사 입력이 마감되었습니다.`, 'err'); return; }
     const week = loss.kind === '보험차감' ? 0 : Math.max(1, weekNo(l.inDate, loss.date));
     patchLot(l.id, (cur) => ({ losses: [...cur.losses, { id: newId('l'), date: loss.date, week, count: c, kind: loss.kind, memo: loss.memo.trim() }] }),
       `${lotLabel(l)} ${loss.kind} ${c}두 (${week ? `${week}주차` : '보험'}) 저장`)
@@ -192,6 +193,7 @@ function ParamsCard() {
   const curve = p.c.split(/[,\s:]+/).map(Number).filter((v) => v > 0);
   const save = () =>
     saveParams({
+      ...params,
       targetWeight: Number(p.t) || 114,
       adg: Number(p.a) || 0.95,
       survivalCut: (Number(p.s) || 95) / 100,

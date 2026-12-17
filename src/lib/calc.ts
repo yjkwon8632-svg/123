@@ -1,5 +1,5 @@
 import type { LossEntry, LotRec, Params, PlanEntry, ShipType } from '../types';
-import { addDays, diffDays, md, today, weekLossDate, weekNo, weekday } from './date';
+import { addDays, diffDays, md, today, weekLossDate, weekNo, weekSat, weekday } from './date';
 import { autoPlan } from './plan';
 
 export interface Derived {
@@ -76,6 +76,8 @@ export const n1 = (v: number) => v.toLocaleString('ko-KR', { maximumFractionDigi
 export const pct = (v: number, d = 1) => `${(v * 100).toFixed(d)}%`;
 /** 육성율 95% 미만이면 붉게 표시 */
 export const SURV_BAD = 0.95;
+/** 폐사 마감된 주인지 (그 주 토요일이 마감일 이하) */
+export const lossLocked = (p: { lossLock?: string }, inDate: string, w: number) => !!p.lossLock && weekSat(inDate, w) <= p.lossLock;
 export const survCls = (v: number) => (v > 0 && v < SURV_BAD ? 'surv-bad' : '');
 
 export const lotLabel = (l: LotRec) => `${l.farm}${l.barn ? ` ${l.barn}` : ''}`;

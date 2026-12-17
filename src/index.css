@@ -380,3 +380,11 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 /* 육성율 95% 미만: 빨간 바탕 흰 글자 배지 (분홍 재고0 줄 위에서도 또렷하게) */
 .surv-bad { display: inline-block; padding: 1px 6px; border-radius: 6px; background: light-dark(#d1242f, #f85149); color: #fff !important; font-weight: 700; }
 .farm-surv.bad { background: light-dark(#d1242f, #f85149); color: #fff; }
+
+/* 폐사 주차 마감 */
+.lockbar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lock-tag { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; background: light-dark(#eceff3, #2a2f36); font-size: 13px; font-weight: 700; }
+.btn-lock { border: 1px solid var(--ink); }
+.lossgrid .cell.locked .inp, .lossgrid .cell.locked .inp:disabled, .lossgrid .now.locked .inp, .lossgrid tr.empty .cell.locked .inp { opacity: 1; border: 1px solid transparent; background: light-dark(#d5d9df, #3a3f47); color: light-dark(#4a4f57, #c3c7cd); font-weight: 600; cursor: not-allowed; }
+.lossgrid .now.locked { background: transparent; }
+.wk-inp.locked:disabled { opacity: 1; background: light-dark(#e6e8ec, #2b2f35); color: light-dark(#555, #aaa); }
