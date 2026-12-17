@@ -37,7 +37,7 @@ export function planLinks(rows: ShipResult[], lots: LotRec[], p: Params): ShipRe
     const farm = r.farm.trim();
     const head = r.head || 0;
     const cands = lots
-      .filter((l) => l.region === '경기북부' && l.farm === farm && (stock.get(l.id) ?? 0) > 0)
+      .filter((l) => l.region === '경기북부' && l.farm === farm && !l.settled && (stock.get(l.id) ?? 0) > 0) // 정산 끝난 구간의 남은 끝수는 제외
       .sort((a, b) => a.inDate.localeCompare(b.inDate) || (a.order ?? 0) - (b.order ?? 0));
     if (!farm || head <= 0 || !cands.length) { out.set(r.id, { ...r, link: 'auto', alloc: [], allocKey: keyOf(r) }); continue; }
     // 선입선출 제안
