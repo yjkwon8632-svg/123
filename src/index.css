@@ -390,3 +390,4 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .wk-inp.locked:disabled { opacity: 1; background: light-dark(#e6e8ec, #2b2f35); color: light-dark(#555, #aaa); }
 .lossgrid .cell.locked.just-closed .inp, .lossgrid tr.empty .cell.locked.just-closed .inp { background: #ffd966; color: #3d2e00; font-weight: 800; }
 .lock-new { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #ffd966; color: #3d2e00; font-size: 12px; font-weight: 700; }
+.surv-bad.loss-bad { padding: 0 5px; margin-top: 1px; }

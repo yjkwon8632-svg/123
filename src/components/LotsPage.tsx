@@ -273,7 +273,7 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
                       </td>
                     );
                   })}
-                  <td className="num"><b>{n0(x.loss)}</b><div className={`sub ${x.lossRate > 0.05 ? 'warn' : ''}`}>{pct(x.lossRate)}</div></td>
+                  <td className="num"><b>{n0(x.loss)}</b><div className="sub"><span className={x.lossRate >= 0.05 ? 'surv-bad loss-bad' : ''}>{pct(x.lossRate)}</span></div></td>
                   <td className="num">{n0(x.stock)}</td>
                   <SettleCell l={l} />
                 </tr>
@@ -327,7 +327,6 @@ function VaxCell({ l, k, active, now }: { l: LotRec; k: keyof Vaccines; active: 
 }
 
 function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void }) {
-  const { params } = useStore();
   const tot = rows.reduce(
     (a, { x }) => ({ net: a.net + x.net, loss: a.loss + x.loss, ship: a.ship + x.ship, stock: a.stock + x.stock, exp: a.exp + (x.active ? x.expected : 0) }),
     { net: 0, loss: 0, ship: 0, stock: 0, exp: 0 },
@@ -357,7 +356,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <td className="num">{l.claim ? n0(l.claim) : 0}</td>
                 <td className="num">{n0(x.net)}</td>
                 <td className="num">{n1(x.avgW)}</td>
-                <td className="num">{n0(x.loss)}<div className={`sub ${x.lossRate > 1 - params.survivalCut ? 'warn' : ''}`}>{pct(x.lossRate)}</div></td>
+                <td className="num">{n0(x.loss)}<div className="sub"><span className={x.lossRate >= 0.05 ? 'surv-bad loss-bad' : ''}>{pct(x.lossRate)}</span></div></td>
                 <td className="num">{n0(x.ship)}</td>
                 <td className="num font-semibold">{n0(x.stock)}</td>
                 <td className="num"><span className={survCls(x.survival)}>{pct(x.survival)}</span></td>
