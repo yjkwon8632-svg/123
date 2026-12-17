@@ -3,7 +3,9 @@ import { useStore } from '../lib/store';
 import { SEND_MSG, saveImage } from '../lib/share';
 import { addDays, md } from '../lib/date';
 import { DAYS } from '../lib/week';
-import type { ShipRow, ShipWeek } from '../types';
+import type { MoveRow, ShipRow, ShipWeek } from '../types';
+
+export type SheetView = 'all' | 'ship' | 'move';
 
 const FONT = "'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif";
 
@@ -32,12 +34,12 @@ function useDays(wk: ShipWeek) {
 const VEN_BG: Record<string, string> = { 농가축산: '#e2efda', 비앤피: '#fce4c4', 에이스푸드림: '#ddebf7', 이레팜: '#f8d7cf' };
 
 /** 엑셀 「주간물류계획표」 모양 이미지: 왼쪽 출하 · 오른쪽 분양, 요일마다 줄 + 합계 줄 (글씨 크게) */
-function draw(wk: ShipWeek, truck: number): HTMLCanvasElement {
+function draw(wk: ShipWeek, truck: number, view: SheetView = 'all'): HTMLCanvasElement {
   const S = 2; // 선명하게 2배로 그림
   const LW = 462; // 출하 표 폭
   const GAP = 8;
-  const RX = LW + GAP; // 분양 표 시작
-  const W0 = RX + 460;
+  const RX = view === 'move' ? 0 : LW + GAP; // 분양 표 시작
+  const W0 = view === 'ship' ? LW : RX + 460;
   const TITLE = 54;
   const SUB = 32;
   const H1 = 28;
@@ -48,7 +50,7 @@ function draw(wk: ShipWeek, truck: number): HTMLCanvasElement {
   const days = Array.from({ length: 7 }, (_, i) => addDays(wk.week, i));
   const ships = (d: string) => wk.rows.filter((r) => r.date === d && (r.farm || r.plan));
   const moves = (d: string) => wk.moves.filter((r) => r.date === d && (r.source || r.plan));
-  const lines = days.map((d) => Math.max(4, ships(d).length, moves(d).length));
+  const lines = days.map((d) => Math.max(4, view === 'move' ? 0 : ships(d).length, view === 'ship' ? 0 : moves(d).length));
   const top = TITLE + SUB + H1 + H2;
   const H0 = top + lines.reduce((s, n) => s + n * LINE + SUM, 0) + FOOT + 2;
 
@@ -89,15 +91,15 @@ function draw(wk: ShipWeek, truck: number): HTMLCanvasElement {
 
   // 제목
   box(0, 0, W0, TITLE, 1.5);
-  text('※  주 간 물 류 계 획 표  ※', 0, 0, W0, TITLE, { size: 32, weight: 800 });
+  text(view === 'move' ? '※  분 양 계 획 표  ※' : view === 'ship' ? '※  출 하 계 획 표  ※' : '※  주 간 물 류 계 획 표  ※', 0, 0, W0, TITLE, { size: 32, weight: 800 });
   // 날짜 · 업체 색 안내
   const sat = addDays(wk.week, 6);
-  text(`${wk.week} ~ ${sat}`, 0, TITLE, 230, SUB, { size: 14, weight: 700, color: '#333', align: 'left' });
-  text(`${wk.week} ~ ${sat}`, RX, TITLE, 230, SUB, { size: 14, weight: 700, color: '#333', align: 'left' });
+  if (view !== 'move') text(`${wk.week} ~ ${sat}`, 0, TITLE, 230, SUB, { size: 14, weight: 700, color: '#333', align: 'left' });
+  if (view !== 'ship') text(`${wk.week} ~ ${sat}`, RX, TITLE, 230, SUB, { size: 14, weight: 700, color: '#333', align: 'left' });
   // 이번 주에 쓰인 업체만 색 안내 (기본 3곳 + 이레팜 등)
   const vens = [...new Set(['농가축산', '비앤피', '에이스푸드림', ...wk.rows.map((r) => r.vendor)])].filter((v) => VEN_BG[v]);
   const lw = vens.length > 3 ? 62 : 92;
-  vens.forEach((v, k) => {
+  if (view !== 'move') vens.forEach((v, k) => {
     const lx = LW - vens.length * lw + k * lw;
     fill(lx + 2, TITLE + 4, lw - 4, SUB - 8, VEN_BG[v]);
     text(v, lx + 2, TITLE + 4, lw - 4, SUB - 8, { size: vens.length > 3 ? 11 : 13.5, weight: 700 });
@@ -107,7 +109,7 @@ function draw(wk: ShipWeek, truck: number): HTMLCanvasElement {
   const shipCols: Col[] = [{ w: 58, h: '일자' }, { w: 96, h: '농 가' }, { w: 52, h: '두수' }, { w: 52, h: '출하처' }, { w: 112, h: '업체' }, { w: 92, h: '참고' }];
   const moveCols: Col[] = [{ w: 58, h: '일자' }, { w: 90, h: '자돈농장' }, { w: 60, h: '두수' }, { w: 90, h: '비육농장' }, { w: 62, h: '기타' }, { w: 100, h: '참고' }];
 
-  const table = (x0: number, cols: Col[], title: string, cells: (d: string) => { v: string[]; bg?: string; red?: boolean[] }[]) => {
+  const table = (x0: number, cols: Col[], title: string, foot: string, cells: (d: string) => { v: string[]; bg?: string; red?: boolean[] }[]) => {
     const xs = cols.reduce<number[]>((a, c) => [...a, a[a.length - 1] + c.w], [x0]);
     const tw = xs[xs.length - 1] - x0;
     const y0 = TITLE + SUB;
@@ -151,20 +153,20 @@ function draw(wk: ShipWeek, truck: number): HTMLCanvasElement {
     const all = days.reduce((s, d) => s + cells(d).reduce((a, r) => a + (Number(r.v[1]) || 0), 0), 0);
     fill(x0, y, tw, FOOT, '#d9d9d9');
     fill(xs[2], y, cols[2].w, FOOT, '#ffffff');
-    text('출하계', xs[1], y, cols[1].w, FOOT, { size: 19, weight: 800 });
+    text(foot, xs[1], y, cols[1].w, FOOT, { size: 19, weight: 800 });
     text(all ? all.toLocaleString() : '-', xs[2], y, cols[2].w, FOOT, { size: 20, weight: 800, align: 'right' });
     vline(xs[1], top, y, false, 1);
     box(x0, y0, tw, y + FOOT - y0 + 1, 1.5);
   };
 
-  table(0, shipCols, '출          하', (d) =>
+  if (view !== 'move') table(0, shipCols, '출          하', '출하계', (d) =>
     ships(d).map((r) => ({
       v: [r.farm, r.plan != null ? String(r.plan) : '', r.dest, r.vendor, r.note],
       bg: VEN_BG[r.vendor],
       red: [false, r.plan != null && r.plan !== truck, false, false, r.note.includes('막탕')],
     })),
   );
-  table(RX, moveCols, '분          양', (d) =>
+  if (view !== 'ship') table(RX, moveCols, '분          양', '분양계', (d) =>
     moves(d).map((r) => ({ v: [r.source, r.plan != null ? String(r.plan) : '', r.farm, r.barn, r.note] })),
   );
   return c;
@@ -181,6 +183,23 @@ function asText(days: Day[], label: string) {
     }
   }
   lines.push('', `합계 ${total}두 · ${days.reduce((s, d) => s + d.rows.length, 0)}차`);
+  return lines.join('\n');
+}
+
+function movesText(wk: ShipWeek, label: string) {
+  const ms = wk.moves.filter((m) => m.source || m.farm || m.plan).sort((a, b) => a.date.localeCompare(b.date));
+  const lines = [`[경기북부 분양] ${label}`, ''];
+  const by = new Map<string, MoveRow[]>();
+  for (const m of ms) by.set(m.date, [...(by.get(m.date) ?? []), m]);
+  for (const [d, rs] of by) {
+    const sum = rs.reduce((s, m) => s + (m.plan || 0), 0);
+    lines.push(`■ ${DAYS[new Date(`${d}T00:00:00`).getDay()]} ${md(d)} — ${sum}두`);
+    for (const m of rs) {
+      const sub = [m.barn, m.note].filter(Boolean).join(' · ');
+      lines.push(`  ${m.source || '자돈 미정'} → ${m.farm || '비육 미정'} ${m.plan ?? '-'}두${sub ? ` (${sub})` : ''}`);
+    }
+  }
+  lines.push('', `합계 ${ms.reduce((s, m) => s + (m.plan || 0), 0)}두 · ${ms.length}건`);
   return lines.join('\n');
 }
 
@@ -203,6 +222,9 @@ async function copyText(t: string) {
 export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: string; onClose: () => void }) {
   const { notify, params } = useStore();
   const days = useDays(wk);
+  const hasMoves = wk.moves.some((m) => m.source || m.farm || m.plan);
+  const [view, setView] = useState<SheetView>(() => (days.length ? 'all' : 'move'));
+  const empty = view === 'move' ? !hasMoves : view === 'ship' ? !days.length : !days.length && !hasMoves;
   const [url, setUrl] = useState('');
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
 
@@ -211,13 +233,14 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
     (async () => {
       // 글꼴이 늦게 오면 기본 글꼴로 그려지므로 잠깐 기다림
       try { await Promise.race([document.fonts.load(`700 60px ${FONT}`, '경기북부두'), new Promise((r) => setTimeout(r, 1500))]); } catch { /* 기본 글꼴 */ }
-      if (!live || !days.length) return;
-      const c = draw(wk, params.truckSize || 60);
+      if (!live) return;
+      if (empty) { setCanvas(null); setUrl(''); return; }
+      const c = draw(wk, params.truckSize || 60, view);
       setCanvas(c);
       setUrl(c.toDataURL('image/png'));
     })();
     return () => { live = false; };
-  }, [days, wk, params.truckSize]);
+  }, [days, wk, params.truckSize, view, empty]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -247,22 +270,28 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
       notify('이 화면에서는 이미지 복사가 막혀 있습니다. 이미지를 길게 누르거나 오른쪽 클릭해서 저장·복사하세요.', 'err');
     }
   };
-  const copy = async () => notify((await copyText(asText(days, label))) ? '글을 복사했습니다. 카톡에 붙여넣기 하세요.' : '복사하지 못했습니다.');
-  const file = `경기북부출하_${md(wk.week).replace('/', '-')}주.png`;
+  const txt = () => view === 'move' ? movesText(wk, label) : view === 'ship' || !hasMoves ? asText(days, label) : `${days.length ? asText(days, label) : ''}${days.length ? '\n\n' : ''}${movesText(wk, label)}`;
+  const copy = async () => notify((await copyText(txt())) ? '글을 복사했습니다. 카톡에 붙여넣기 하세요.' : '복사하지 못했습니다.');
+  const file = `경기북부${view === 'move' ? '분양' : view === 'ship' ? '출하' : '물류'}_${md(wk.week).replace('/', '-')}주.png`;
 
   return (
     <div className="sheet-back" onClick={onClose} role="dialog" aria-modal="true" aria-label="기사님용 출하표">
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-bar">
-          <b className="mr-auto">기사님용 출하표</b>
+          <b>기사님용 출하표</b>
+          <div className="seg mr-auto" role="group" aria-label="보낼 내용">
+            {([['all', '출하+분양'], ['ship', '출하만'], ['move', '분양만']] as const).map(([k, t]) => (
+              <button key={k} type="button" className={view === k ? 'on' : ''} onClick={() => setView(k)}>{t}</button>
+            ))}
+          </div>
           <button className="btn btn-dark btn-sm" onClick={save} disabled={!canvas}>이미지 저장</button>
           <button className="btn btn-line btn-sm" onClick={copyImage} disabled={!canvas}>이미지 복사</button>
-          <button className="btn btn-line btn-sm" onClick={copy}>글로 복사</button>
+          <button className="btn btn-line btn-sm" onClick={copy} disabled={empty}>글로 복사</button>
           <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="닫기">닫기</button>
         </div>
         <p className="px-4 pb-2 text-[12px] text-[var(--muted)]">「이미지 저장」 후 카카오톡 대화방에서 ＋ → 앨범으로 보내세요. 저장이 안 되면 그림을 눌러 크게 띄운 뒤 화면 캡처하세요. 60두가 아닌 두수와 &lsquo;막탕&rsquo;은 빨간 글씨로 나옵니다.</p>
         <div className="sheet-img">
-          {days.length ? (url ? <img src={url} onClick={() => setBig(true)} title="눌러서 크게 보기" alt={asText(days, label)} /> : <p className="p-10 text-center">만드는 중…</p>) : <p className="p-10 text-center">이 주에 출하가 없습니다.</p>}
+          {!empty ? (url ? <img src={url} onClick={() => setBig(true)} title="눌러서 크게 보기" alt={txt()} /> : <p className="p-10 text-center">만드는 중…</p>) : <p className="p-10 text-center">{view === 'move' ? '이 주에 분양 계획이 없습니다.' : '이 주에 출하가 없습니다.'}</p>}
         </div>
       </div>
       {big && url && (
