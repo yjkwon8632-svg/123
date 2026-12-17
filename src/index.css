@@ -388,3 +388,6 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .lossgrid .cell.locked .inp, .lossgrid .cell.locked .inp:disabled, .lossgrid .now.locked .inp, .lossgrid tr.empty .cell.locked .inp { opacity: 1; border: 1px solid transparent; background: light-dark(#d5d9df, #3a3f47); color: light-dark(#4a4f57, #c3c7cd); font-weight: 600; cursor: not-allowed; }
 .lossgrid .now.locked { background: transparent; }
 .wk-inp.locked:disabled { opacity: 1; background: light-dark(#e6e8ec, #2b2f35); color: light-dark(#555, #aaa); }
+.lossgrid .cell.just-closed { background: light-dark(#fff3c4, #3d3413); }
+.lossgrid .cell.locked.just-closed .inp, .lossgrid tr.empty .cell.locked.just-closed .inp { background: light-dark(#ffd966, #8a6d1a); color: light-dark(#3d2e00, #fff3c4); font-weight: 800; }
+.lock-new { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: light-dark(#ffd966, #8a6d1a); font-size: 12px; font-weight: 700; }

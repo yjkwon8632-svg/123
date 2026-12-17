@@ -261,11 +261,12 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
                   {weeks.map((w) => {
                     const future = live && w > nowWeek;
                     const locked = lossLocked(params, l.inDate, w);
+                    const justClosed = locked && weekSat(l.inDate, w) === params.lossLock; // 방금 마감한 주
                     const v = m.get(w) ?? (w <= x.endWeek ? 0 : '');
                     return (
                       <td
                         key={w}
-                        className={`cell wcol ${showRef && w === refWeek ? 'now' : ''} ${locked ? 'locked' : ''}`}
+                        className={`cell wcol ${showRef && w === refWeek ? 'now' : ''} ${locked ? 'locked' : ''} ${justClosed ? 'just-closed' : ''}`}
                         title={`${w}주차 ${md(weekSun(l.inDate, w))}(일)~${md(weekSat(l.inDate, w))}(토)${locked ? ' · 마감' : ''}`}
                       >
                         <CommitInput type="number" value={v} disabled={future || locked} onCommit={(s) => setWeek(l, w, Number(s) || 0)} aria-label={`${lotLabel(l)} ${w}주차 폐사`} />
@@ -424,7 +425,7 @@ function LossLockBar({ refDate }: { refDate: string }) {
     <div className="lockbar">
       {lock && (
         <span className="lock-tag" title={params.lossLockBy ? `${params.lossLockBy} · ${new Date(params.lossLockAt || '').toLocaleString('ko-KR')}` : undefined}>
-          🔒 {md(lock)}(토)까지 마감
+          🔒 {md(lock)}(토)까지 마감 <span className="lock-new">노란 칸 = {md(addDays(lock, -6))}~{md(lock)} 마감분</span>
         </span>
       )}
       {!done && (
