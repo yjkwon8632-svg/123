@@ -231,6 +231,7 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
               <th className="c-barn">동</th>
               <th className="c-date">전입일<br />일령</th>
               <th className="c-num">실정산</th>
+              <th className="c-num">크레임</th>
               {weeks.map((w) => <th key={w} className="wcol">{w}주</th>)}
               <th className="c-num2">누계<br />손실율</th>
               <th className="c-num">현재고</th>
@@ -254,6 +255,7 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
                   </td>
                   <td>{ymd(l.inDate)}<div className="sub">{x.age}일</div></td>
                   <td className="num">{n0(x.net)}</td>
+                  <td className="num">{l.claim ? n0(l.claim) : 0}</td>
                   {weeks.map((w) => {
                     const future = live && w > nowWeek;
                     const v = m.get(w) ?? (w <= x.endWeek ? 0 : '');
@@ -273,13 +275,14 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={weeksN + 8} className="py-10 text-center text-[var(--muted)]">조건에 맞는 구간이 없습니다.</td></tr>}
+            {!rows.length && <tr><td colSpan={weeksN + 9} className="py-10 text-center text-[var(--muted)]">조건에 맞는 구간이 없습니다.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
               <tr>
                 <td>합계</td><td /><td /><td />
                 <td className="num">{n0(tot.net)}</td>
+                <td className="num">{n0(rows.reduce((s, r) => s + (r.l.claim || 0), 0))}</td>
                 {weeks.map((w) => <td key={w} className="num wcol">{n0(colSum(w))}</td>)}
                 <td className="num">{n0(tot.loss)}<div className="sub">{pct(tot.net ? tot.loss / tot.net : 0)}</div></td>
                 <td className="num">{n0(tot.stock)}</td>
