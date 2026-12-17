@@ -29,7 +29,7 @@ function useDays(wk: ShipWeek) {
   );
 }
 
-const VEN_BG: Record<string, string> = { 농가축산: '#e2efda', 비앤피: '#fce4c4', 에이스푸드림: '#ddebf7' };
+const VEN_BG: Record<string, string> = { 농가축산: '#e2efda', 비앤피: '#fce4c4', 에이스푸드림: '#ddebf7', 이레팜: '#f8d7cf' };
 
 /** 엑셀 「주간물류계획표」 모양 이미지: 왼쪽 출하 · 오른쪽 분양, 요일마다 줄 + 합계 줄 (글씨 크게) */
 function draw(wk: ShipWeek, truck: number): HTMLCanvasElement {
@@ -94,10 +94,13 @@ function draw(wk: ShipWeek, truck: number): HTMLCanvasElement {
   const sat = addDays(wk.week, 6);
   text(`${wk.week} ~ ${sat}`, 0, TITLE, 230, SUB, { size: 14, weight: 700, color: '#333', align: 'left' });
   text(`${wk.week} ~ ${sat}`, RX, TITLE, 230, SUB, { size: 14, weight: 700, color: '#333', align: 'left' });
-  ['농가축산', '비앤피', '에이스푸드림'].forEach((v, k) => {
-    const lx = LW - 3 * 92 + k * 92;
-    fill(lx + 2, TITLE + 4, 88, SUB - 8, VEN_BG[v]);
-    text(v, lx + 2, TITLE + 4, 88, SUB - 8, { size: 13.5, weight: 700 });
+  // 이번 주에 쓰인 업체만 색 안내 (기본 3곳 + 이레팜 등)
+  const vens = [...new Set(['농가축산', '비앤피', '에이스푸드림', ...wk.rows.map((r) => r.vendor)])].filter((v) => VEN_BG[v]);
+  const lw = vens.length > 3 ? 62 : 92;
+  vens.forEach((v, k) => {
+    const lx = LW - vens.length * lw + k * lw;
+    fill(lx + 2, TITLE + 4, lw - 4, SUB - 8, VEN_BG[v]);
+    text(v, lx + 2, TITLE + 4, lw - 4, SUB - 8, { size: vens.length > 3 ? 11 : 13.5, weight: 700 });
   });
 
   type Col = { w: number; h: string };

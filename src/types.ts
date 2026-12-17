@@ -100,7 +100,7 @@ export interface ShipRow {
   plan: number | null; // 계획 두수
   conf: number | null; // 확정 두수
   dest: string; // 출하처 (인천)
-  vendor: string; // 기타(업체): 농가축산 / 비앤피 / 에이스푸드림
+  vendor: string; // 기타(업체): 농가축산 / 비앤피 / 에이스푸드림 / 이레팜
   note: string; // 참고 (막탕 등)
 }
 
@@ -136,7 +136,9 @@ export interface ShipWeek {
   updatedBy: string;
 }
 
-export const SHIP_VENDORS = ['농가축산', '비앤피', '에이스푸드림'] as const;
+export const SHIP_VENDORS = ['농가축산', '비앤피', '에이스푸드림', '이레팜'] as const;
+/** 업체별 기본 출하처 (이레팜은 포천) */
+export const VENDOR_DEST: Record<string, string> = { 이레팜: '포천' };
 
 export const emptyWeek = (week: string): ShipWeek => ({
   week, rows: [], moves: [], raw: null, request: null, confirmed: null, done: false, doneBy: '', doneAt: '', memo: '', updatedAt: '', updatedBy: '',

@@ -4,7 +4,7 @@ import { derive, n0, newId } from '../lib/calc';
 import type { LotRec, Params } from '../types';
 import { addDays, md, today, weekStart } from '../lib/date';
 import { DAYS, weekName, weekRange } from '../lib/week';
-import { SHIP_VENDORS } from '../types';
+import { SHIP_VENDORS, VENDOR_DEST } from '../types';
 import type { MoveRow, ShipRow, ShipWeek } from '../types';
 import { Card, CommitInput, ConfirmButton } from './ui';
 import { DriverSheet } from './DriverSheet';
@@ -52,7 +52,7 @@ export function ConfirmPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[clamp(26px,4vw,36px)] leading-tight font-bold">주간 물류계획 · 경기북부</h1>
-          <p className="text-sm text-[var(--muted)]">인천 출하(농가축산·비앤피·에이스푸드림)와 분양을 요일별로 적습니다. 칸에 입력하면 바로 저장되고 모두에게 공유됩니다.</p>
+          <p className="text-sm text-[var(--muted)]">출하(인천: 농가축산·비앤피·에이스푸드림, 포천: 이레팜)와 분양을 요일별로 적습니다. 칸에 입력하면 바로 저장되고 모두에게 공유됩니다.</p>
         </div>
         <div className="weeknav">
           <button className="btn btn-line btn-sm" onClick={() => setSun(addDays(sun, -7))} aria-label="이전 주">◀</button>
@@ -100,7 +100,7 @@ export function ConfirmPage() {
                         <td className="cell"><CommitInput type="number" value={r.plan ?? ''} onCommit={(v) => setRow(r.id, { plan: num(v) })} aria-label="두수" disabled={locked} /></td>
                         <td className="cell"><CommitInput value={r.dest} onCommit={(v) => setRow(r.id, { dest: v.trim() })} aria-label="출하처" disabled={locked} /></td>
                         <td className="cell">
-                          <select className="inp" value={r.vendor} onChange={(e) => setRow(r.id, { vendor: e.target.value })} aria-label="업체" disabled={locked}>
+                          <select className="inp" value={r.vendor} onChange={(e) => { const v = e.target.value; setRow(r.id, VENDOR_DEST[v] && (!r.dest || r.dest === '인천') ? { vendor: v, dest: VENDOR_DEST[v] } : { vendor: v }); }} aria-label="업체" disabled={locked}>
                             {[...new Set([...SHIP_VENDORS, r.vendor])].filter(Boolean).map((v) => <option key={v}>{v}</option>)}
                           </select>
                         </td>
