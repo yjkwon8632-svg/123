@@ -34,13 +34,15 @@ export function derive(lot: LotRec, p: Params, now: string): Derived {
   const shipBy = { 내부: 0, 외부: 0, 종돈: 0, '이동·공제': 0 } as Record<ShipType, number>;
   for (const s of lot.ships) shipBy[s.type] = (shipBy[s.type] || 0) + (Number(s.count) || 0);
   const ship = sum(lot.ships);
-  const stock = net - loss - ship;
+  const rawStock = net - loss - ship;
+  // 정산 끝난 구간은 남은 두수가 있어도 끝난 것으로 봄 (재고 0)
+  const stock = lot.settled ? 0 : rawStock;
   const lastShip = lot.ships.reduce((m, s) => (s.date > m ? s.date : m), '');
   // 재고가 0이면 일령은 마지막 출하 시점에서 멈춤
   const age = stock > 0 ? diffDays(lot.inDate, now) : lot.closedAge ?? diffDays(lot.inDate, lastShip && lastShip < now ? lastShip : now);
   const maxLossWeek = lot.losses.reduce((m, l) => Math.max(m, l.week || 0), 0);
   const endWeek = stock > 0 ? weekNo(lot.inDate, now) : Math.max(1, maxLossWeek, lastShip ? Math.min(weekNo(lot.inDate, lastShip), weekNo(lot.inDate, now)) : 0);
-  const survival = net ? (ship + stock) / net : 0;
+  const survival = net ? (ship + rawStock) / net : 0;
   const growDays = avgW > 0 ? (p.targetWeight - avgW) / p.adg : 160 - (lot.inAge || 0);
   const firstShip = addDays(lot.inDate, Math.floor(growDays + (lot.adjDays || 0)));
   const expected = ship > 0 ? stock : survival > p.survivalCut ? net * p.survivalCut : stock;
