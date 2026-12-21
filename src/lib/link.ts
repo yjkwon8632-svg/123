@@ -37,7 +37,7 @@ export function planLinks(rows: ShipResult[], lots: LotRec[], p: Params): ShipRe
     const farm = r.farm.trim();
     const head = r.head || 0;
     const cands = lots
-      .filter((l) => l.region === '경기북부' && l.farm === farm && (stock.get(l.id) ?? 0) > 0)
+      .filter((l) => l.region === '경기북부' && l.farm === farm && !l.settled && (stock.get(l.id) ?? 0) > 0)
       .sort((a, b) => a.inDate.localeCompare(b.inDate) || (a.order ?? 0) - (b.order ?? 0));
     if (!farm || head <= 0 || !cands.length) { out.set(r.id, { ...r, link: 'auto', alloc: [], allocKey: keyOf(r) }); continue; }
     // 선입선출 제안
@@ -49,8 +49,8 @@ export function planLinks(rows: ShipResult[], lots: LotRec[], p: Params): ShipRe
       if (take > 0) { alloc.push({ lot: l.id, count: take }); left -= take; }
     }
     const total = cands.reduce((s, l) => s + (stock.get(l.id) ?? 0), 0);
-    // 정산 끝났는데 재고가 남은 구간이 있으면 몇 두씩 넣을지 물어봄
-    const ask = (cands.length > 1 && (stock.get(cands[0].id) ?? 0) <= cut) || head > total || cands.some((l) => l.settled);
+    // 정산 끝난 구간은 연결하지 않음
+    const ask = (cands.length > 1 && (stock.get(cands[0].id) ?? 0) <= cut) || head > total;
     for (const a of alloc) stock.set(a.lot, (stock.get(a.lot) ?? 0) - a.count);
     out.set(r.id, { ...r, link: ask ? 'ask' : 'auto', alloc, allocKey: keyOf(r) });
   }
