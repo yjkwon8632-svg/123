@@ -77,7 +77,7 @@ export function ResultsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[clamp(26px,4vw,36px)] leading-tight font-bold">출하실적 · {ym.slice(0, 4)}년 {month}월</h1>
-          <p className="text-sm text-[var(--muted)]">카톡으로 받은 계량증명서·출고확인서 사진을 올리면 Claude 가 읽어 한 줄씩 넣습니다. 칸을 눌러 바로 고칠 수 있습니다.<br />새로 넣은 출하는 사육현황 출하 기록에 먼저 들어온 구간부터(선입선출) 자동으로 들어갑니다. 가장 오래된 구간의 재고가 {askCut(params)}두(약 2차) 이하로 남으면 어느 구간에 몇 두를 넣을지 여쭤봅니다.</p>
+          <p className="text-sm text-[var(--muted)]">카톡으로 받은 계량증명서·출고확인서 사진을 올리면 Claude 가 읽어 한 줄씩 넣습니다. 칸을 눌러 바로 고칠 수 있습니다.<br />새로 넣은 출하는 사육현황 출하 기록에 먼저 들어온 구간부터(선입선출) 자동으로 들어갑니다. 가장 오래된 구간의 재고가 {askCut(params)}두(약 1차) 이하로 남으면 어느 구간에 몇 두를 넣을지 여쭤봅니다.</p>
         </div>
         <div className="weeknav">
           <button className="btn btn-line btn-sm" onClick={() => setYm(addMonths(ym, -1))} aria-label="이전 달">◀</button>

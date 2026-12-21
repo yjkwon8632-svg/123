@@ -12,7 +12,7 @@ export const keyOf = (r: ShipResult) => `${r.farm.trim()}|${r.head ?? ''}`;
 const sum = (xs: { count: number }[]) => xs.reduce((s, x) => s + (Number(x.count) || 0), 0);
 
 /** 가장 오래된 구간의 재고가 이 두수 이하이면 (약 2차) 물어봄 */
-export const askCut = (p: Params) => Math.round((p.truckSize || 60) * 2.5);
+export const askCut = (p: Params) => (p.truckSize || 60) + 20;
 
 /** 이 달 줄들의 연결(구간 배정)을 다시 계산. 이 달 줄이 만든 출하 기록은 빼고 재고를 셈 */
 export function planLinks(rows: ShipResult[], lots: LotRec[], p: Params): ShipResult[] {
