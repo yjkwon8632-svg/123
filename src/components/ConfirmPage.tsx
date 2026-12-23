@@ -37,8 +37,9 @@ export function ConfirmPage() {
   const delMove = (id: string) => save((c) => ({ moves: c.moves.filter((r) => r.id !== id) }), '줄을 지웠습니다.');
 
   const toggleDone = () =>
-    patchWeek(sun, (c) => (c.done ? { done: false, doneBy: '', doneAt: '' } : { done: true, doneBy: user || '미입력', doneAt: new Date().toISOString() }),
-      wk.done ? '확정을 풀었습니다. 다시 고칠 수 있습니다.' : `${name.label} 출하계획을 확정했습니다. 확정을 풀기 전에는 고칠 수 없습니다.`).catch(() => {});
+    // 확정하면 출하 두수 합계를 원료돈 주간 보고의 경기북부(외) 확정 칸에 바로 넣음
+    patchWeek(sun, (c) => (c.done ? { done: false, doneBy: '', doneAt: '' } : { done: true, doneBy: user || '미입력', doneAt: new Date().toISOString(), confirmed: c.rows.reduce((t, r) => t + (Number(r.conf ?? r.plan) || 0), 0) }),
+      wk.done ? '확정을 풀었습니다. 다시 고칠 수 있습니다.' : `${name.label} 출하계획을 확정했습니다. 원료돈 주간 보고 확정 칸에도 넣었습니다. 확정을 풀기 전에는 고칠 수 없습니다.`).catch(() => {});
 
   const farms = useMemo(() => [...new Set([...lots.map((l) => l.farm), ...Object.values(weeks).flatMap((x) => x.rows.map((r) => r.farm))].filter(Boolean))].sort(), [lots, weeks]);
   const sources = useMemo(() => [...new Set(Object.values(weeks).flatMap((x) => x.moves.map((r) => r.source)).filter(Boolean))].sort(), [weeks]);
