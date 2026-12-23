@@ -273,7 +273,7 @@ function LossGrid({ rows, openLot, now, refDate }: { rows: Row[]; openLot: (id: 
                       </td>
                     );
                   })}
-                  <td className="num"><b>{n0(x.loss)}</b><div className="sub"><span className={x.lossRate >= 0.05 ? 'surv-bad loss-bad' : ''}>{pct(x.lossRate)}</span></div></td>
+                  <td className="num"><b>{n0(x.loss)}</b><div className="sub"><span className={Math.round(x.lossRate * 1000) > 50 ? 'surv-bad loss-bad' : ''}>{pct(x.lossRate)}</span></div></td>
                   <td className="num">{n0(x.stock)}</td>
                   <SettleCell l={l} />
                 </tr>
@@ -356,7 +356,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <td className="num">{l.claim ? n0(l.claim) : 0}</td>
                 <td className="num">{n0(x.net)}</td>
                 <td className="num">{n1(x.avgW)}</td>
-                <td className="num">{n0(x.loss)}<div className="sub"><span className={x.lossRate >= 0.05 ? 'surv-bad loss-bad' : ''}>{pct(x.lossRate)}</span></div></td>
+                <td className="num">{n0(x.loss)}<div className="sub"><span className={Math.round(x.lossRate * 1000) > 50 ? 'surv-bad loss-bad' : ''}>{pct(x.lossRate)}</span></div></td>
                 <td className="num">{n0(x.ship)}</td>
                 <td className="num font-semibold">{n0(x.stock)}</td>
                 <td className="num"><span className={survCls(x.survival)}>{pct(x.survival)}</span></td>
