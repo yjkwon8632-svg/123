@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { isConfPlan, plansWithConfirmed } from '../lib/confirmPlan';
-import { weekLabelDay, weekName } from '../lib/week';
+import { isHoliday } from '../lib/week';
 import { useStore } from '../lib/store';
 import { derive, lotLabel, n0, n1, pct, survCls } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
@@ -31,26 +31,37 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
   const thisWeek = weekStart(now);
   const lastDate = all.flatMap(({ x }) => x.plans.filter((p) => p.auto).map((p) => p.date)).reduce((m, d) => (d > m ? d : m), now);
   const weeks = Array.from({ length: diffDays(thisWeek, weekStart(lastDate)) / 7 + 1 }, (_, i) => addDays(thisWeek, i * 7));
-  const inWeek = (date: string, ws: string) => date >= ws && date < addDays(ws, 7);
+  // 칸: 주(일~토). 달에 걸친 주는 달별로 두 칸으로 나눔 (예: 3/28~31 → 3월, 4/1~3 → 4월, 「같은 주」 표시)
+  // 출하일(월~금, 공휴일 제외)이 하루도 없는 쪽은 칸을 만들지 않음 (예: 1/31(일)만 1월이면 2/1 칸 하나)
+  type Col = { key: string; sun: string; from: string; to: string; ym: string; split: boolean };
+  const hasWeekday = (a: string, b: string) => { for (let d = a; d < b; d = addDays(d, 1)) { const k = new Date(`${d}T00:00:00Z`).getUTCDay(); if (k >= 1 && k <= 5 && !isHoliday(d)) return true; } return false; };
+  const hasPlan = (a: string, b: string) => all.some(({ x }) => x.plans.some((p) => p.auto && p.date >= a && p.date < b));
+  const cols: Col[] = weeks.flatMap((w) => {
+    const end = addDays(w, 7);
+    const b = `${addDays(w, 6).slice(0, 7)}-01`;
+    const segs = (b > w ? [[w, b], [b, end]] : [[w, end]]).filter(([a, z]) => hasWeekday(a, z) || hasPlan(a, z));
+    return segs.map(([a, z]) => ({ key: a, sun: w, from: a, to: z, ym: a.slice(0, 7), split: segs.length > 1 }));
+  });
+  const inCol = (date: string, c: Col) => date >= c.from && date < c.to;
   const pick = (plans: PlanEntry[], f: (d: string) => boolean) => plans.filter((p) => p.auto && f(p.date));
   const sumWhere = (plans: PlanEntry[], f: (d: string) => boolean) => pick(plans, f).reduce((s, p) => s + p.count, 0);
   // 이번 주에 이미 실은 두수 (출하 실적)
-  const doneThisWeek = (l: LotRec) => l.ships.filter((s) => inWeek(s.date, thisWeek)).reduce((a, s) => a + (Number(s.count) || 0), 0);
+  const doneIn = (l: LotRec, c: Col) => (c.sun === thisWeek ? l.ships.filter((s) => inCol(s.date, c)).reduce((a, s) => a + (Number(s.count) || 0), 0) : 0);
   const colTotal = (f: (d: string) => boolean) => rows.reduce((s, { x }) => s + sumWhere(x.plans, f), 0);
 
   // 달이 바뀌는 첫 주 왼쪽에 굵은 선 (주는 일~토, 평일이 더 많은 달(수요일 기준)에 넣음)
-  const months = weeks.reduce<{ m: string; n: number }[]>((a, w) => {
-    const m = weekName(w).ym;
+  const months = cols.reduce<{ m: string; n: number }[]>((a, c) => {
+    const m = c.ym;
     if (a.at(-1)?.m === m) a[a.length - 1].n++; else a.push({ m, n: 1 });
     return a;
   }, []);
-  const ms = (w: string, i: number) => (i > 0 && weekName(w).ym !== weekName(weeks[i - 1]).ym ? ' mstart' : '');
+  const ms = (c: Col, i: number) => (i > 0 && c.ym !== cols[i - 1].ym ? ' mstart' : '');
   const last = (plans: PlanEntry[]) => plans.filter((p) => p.auto && !isConfPlan(p)).reduce((m, p) => Math.max(m, p.slot || 0), 0);
-  const cell = (key: string, plans: PlanEntry[], f: (d: string) => boolean, cls = '', done = 0) => {
+  const cell = (key: string, isThis: boolean, plans: PlanEntry[], f: (d: string) => boolean, cls = '', done = 0) => {
     const ps = pick(plans, f);
     const v = ps.reduce((s, p) => s + p.count, 0);
     // 이번 주: 실은 것은 「완료」, 아직 안 실은 것은 「(예정)」
-    if (key === thisWeek) return (
+    if (isThis) return (
       <td key={key} className={`pcell ${cls} ${v || done ? 'has' : ''} ${done && !v ? 'done' : ''}`}
         title={[done ? `이번 주 출하 완료 ${done}두` : '', ...ps.map((p) => `${md(p.date)}(${weekday(p.date)}) ${p.count}두 예정`)].filter(Boolean).join('\n') || undefined}>
         {done ? <><b>{n0(done)}</b><span>완료</span></> : null}
@@ -76,6 +87,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
           칸 아래 작은 글씨는 출하 몇 주차인지와 상차 차수입니다.
           {' '}<b>출하계획에서 주간 확정한 주</b>(파란 머리글)는 확정 두수를 농장별로 먼저 들어온 구간부터 넣고, 그다음 주부터 남은 재고로 다시 계산합니다.
           {' '}<b>이번 주</b>는 이미 실은 두수를 「완료」로, 출하계획에서 아직 안 실은 두수를 「(예정)」으로 보여줍니다.
+          {' '}주는 일~토이고, 달에 걸친 주는 달별로 두 칸으로 나눠 <b>「같은 주」</b>로 표시합니다(예: 3/28~31은 3월, 4/1~3은 4월).
         </p>
       </div>
       <div className="card p-0">
@@ -97,9 +109,11 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
                 ))}
               </tr>
               <tr>
-                {weeks.map((w, i) => (
-                  <th key={w} className={`${w === thisWeek ? 'today' : ''}${ms(w, i)}${confWeeks.has(w) ? ' confwk' : ''}`} title={`${md(w)}(일) ~ ${md(addDays(w, 6))}(토) 주, 출하는 월~금`}>
-                    {md(weekLabelDay(w))}<br /><span className="font-normal">{confWeeks.has(w) ? '확정' : w === thisWeek ? '이번주' : '주'}</span>
+                {cols.map((c, i) => (
+                  <th key={c.key} className={`${c.sun === thisWeek ? 'today' : ''}${ms(c, i)}${confWeeks.has(c.sun) ? ' confwk' : ''}${c.split ? ' splitwk' : ''}`}
+                    title={`${md(c.sun)}(일) ~ ${md(addDays(c.sun, 6))}(토) 주${c.split ? ` 중 ${md(c.from)}~${md(addDays(c.to, -1))} (${Number(c.ym.slice(5))}월분)` : ''}, 출하는 월~금`}>
+                    {md(c.from)}<br /><span className="font-normal">{confWeeks.has(c.sun) ? '확정' : c.sun === thisWeek ? '이번주' : '주'}</span>
+                    {c.split ? <span className="samewk">같은 주</span> : null}
                   </th>
                 ))}
               </tr>
@@ -114,7 +128,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
                     <div className="sub">첫출하 {md(x.firstShip)}{x.ship ? ` · 실적 ${n0(x.ship)}` : ''}</div>
                   </td>
                   <td className="num font-semibold">{n0(x.expected)}</td>
-                  {weeks.map((w, i) => cell(w, x.plans, (p) => inWeek(p, w), `${w === thisWeek ? 'today' : ''}${ms(w, i)}`, w === thisWeek ? doneThisWeek(l) : 0))}
+                  {cols.map((c, i) => cell(c.key, c.sun === thisWeek, x.plans, (p) => inCol(p, c), `${c.sun === thisWeek ? 'today' : ''}${ms(c, i)}${c.split ? ' splitwk' : ''}`, doneIn(l, c)))}
                 </tr>
               ))}
             </tbody>
@@ -122,7 +136,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
               <tr>
                 <td className="lotcol">{farm ? `${farm} 합계` : '합계'} ({rows.length}개 구간)</td>
                 <td className="num">{n0(rows.reduce((s, r) => s + r.x.expected, 0))}</td>
-                {weeks.map((w, i) => <td key={w} className={`num${ms(w, i)}`}>{n0(colTotal((p) => inWeek(p, w)) + (w === thisWeek ? rows.reduce((s, r) => s + doneThisWeek(r.l), 0) : 0))}</td>)}
+                {cols.map((c, i) => <td key={c.key} className={`num${ms(c, i)}`}>{n0(colTotal((p) => inCol(p, c)) + rows.reduce((s, r) => s + doneIn(r.l, c), 0))}</td>)}
               </tr>
             </tfoot>
           </table>

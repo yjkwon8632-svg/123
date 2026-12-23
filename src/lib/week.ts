@@ -29,6 +29,8 @@ const HOLIDAYS = new Set([
   '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-04', '2027-10-11', '2027-12-27',
 ]);
 
+export const isHoliday = (d: string) => HOLIDAYS.has(d);
+
 /** 그 주 출하일 수: 월~금 중 그 달에 속하고 공휴일이 아닌 날 */
 export function workDays(sun: string) {
   const { ym } = weekName(sun);
