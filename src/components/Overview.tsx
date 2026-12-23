@@ -71,7 +71,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
 
       <VaxWeek rows={d.rows} now={now} openLot={openLot} />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5">
         <Card title="향후 7일 출하계획" right={<button className="link" onClick={() => go('plan')}>주별 보기 →</button>}>
           <div className="grid grid-cols-7 items-end gap-2" style={{ height: 170 }}>
             {d.planByDay.map((p) => (
@@ -82,10 +82,6 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
               </div>
             ))}
           </div>
-        </Card>
-
-        <Card title="농가별 현재고">
-          {d.farms.length ? <BarList rows={d.farms} unit="두" onPick={() => go('lots')} /> : <p className="text-sm text-[var(--muted)]">사육 중인 구간이 없습니다.</p>}
         </Card>
       </div>
 
