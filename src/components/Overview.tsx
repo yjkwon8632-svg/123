@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useStore } from '../lib/store';
 import { derive, groupLabel, n0, nextShipLabel, pct, survCls } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
-import { BarList, Card, Kpi } from './ui';
+import { Card, Kpi } from './ui';
 import { shipDelay } from '../lib/plan';
 import type { Derived } from '../lib/calc';
 import { VAX, dueLabel, pendingVax, type VaxStatus } from '../lib/vax';
@@ -101,7 +101,19 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
       </Card>
 
       <Card title={`${now.slice(0, 4)}년 월별 출하 실적`}>
-        <BarList rows={d.shipByMonth} unit="두" />
+        <div className="scroll">
+          <table className="tbl monthtbl">
+            <thead>
+              <tr>{d.shipByMonth.map((m) => <th key={m.key} className={m.key === month ? 'cur' : ''}>{m.label}</th>)}<th>합계</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                {d.shipByMonth.map((m) => <td key={m.key} className={`num ${m.value ? '' : 'text-[var(--muted)]'}`}>{m.value ? n0(m.value) : '-'}</td>)}
+                <td className="num font-bold">{n0(d.shipByMonth.reduce((s, m) => s + m.value, 0))}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   );
