@@ -110,7 +110,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
               </tr>
               <tr>
                 {cols.map((c, i) => (
-                  <th key={c.key} className={`${c.sun === thisWeek ? 'today' : ''}${ms(c, i)}${confWeeks.has(c.sun) ? ' confwk' : ''}${c.split ? ' splitwk' : ''}`}
+                  <th key={c.key} className={`${c.sun === thisWeek ? 'today' : ''}${ms(c, i)}${confWeeks.has(c.sun) ? ' confwk' : ''}${c.split ? ` splitwk ${c.from === c.sun ? 'split1' : 'split2'}` : ''}`}
                     title={`${md(c.sun)}(일) ~ ${md(addDays(c.sun, 6))}(토) 주${c.split ? ` 중 ${md(c.from)}~${md(addDays(c.to, -1))} (${Number(c.ym.slice(5))}월분)` : ''}, 출하는 월~금`}>
                     {md(c.from)}<br /><span className="font-normal">{confWeeks.has(c.sun) ? '확정' : c.sun === thisWeek ? '이번주' : '주'}</span>
                     {c.split ? <span className="samewk">같은 주</span> : null}
@@ -128,7 +128,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
                     <div className="sub">첫출하 {md(x.firstShip)}{x.ship ? ` · 실적 ${n0(x.ship)}` : ''}</div>
                   </td>
                   <td className="num font-semibold">{n0(x.expected)}</td>
-                  {cols.map((c, i) => cell(c.key, c.sun === thisWeek, x.plans, (p) => inCol(p, c), `${c.sun === thisWeek ? 'today' : ''}${ms(c, i)}${c.split ? ' splitwk' : ''}`, doneIn(l, c)))}
+                  {cols.map((c, i) => cell(c.key, c.sun === thisWeek, x.plans, (p) => inCol(p, c), `${c.sun === thisWeek ? 'today' : ''}${ms(c, i)}${c.split ? ` splitwk ${c.from === c.sun ? 'split1' : 'split2'}` : ''}`, doneIn(l, c)))}
                 </tr>
               ))}
             </tbody>
@@ -136,7 +136,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
               <tr>
                 <td className="lotcol">{farm ? `${farm} 합계` : '합계'} ({rows.length}개 구간)</td>
                 <td className="num">{n0(rows.reduce((s, r) => s + r.x.expected, 0))}</td>
-                {cols.map((c, i) => <td key={c.key} className={`num${ms(c, i)}`}>{n0(colTotal((p) => inCol(p, c)) + rows.reduce((s, r) => s + doneIn(r.l, c), 0))}</td>)}
+                {cols.map((c, i) => <td key={c.key} className={`num${ms(c, i)}${c.split ? ` ${c.from === c.sun ? 'split1' : 'split2'}` : ''}`}>{n0(colTotal((p) => inCol(p, c)) + rows.reduce((s, r) => s + doneIn(r.l, c), 0))}</td>)}
               </tr>
             </tfoot>
           </table>

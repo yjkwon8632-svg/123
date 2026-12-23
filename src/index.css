@@ -408,4 +408,5 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .tbl td.pcell.done b { color: var(--ink); }
 .plan th.splitwk { box-shadow: inset 0 3px 0 #8b5cf6; }
 .plan th .samewk { display: block; margin-top: 2px; font-size: 10px; font-weight: 700; color: light-dark(#6d28d9, #c4b5fd); white-space: nowrap; }
-.plan td.splitwk:not(.has) { background: light-dark(#f6f3ff, #221d33); }
+.plan .split1 { border-left: 3px solid #8b5cf6 !important; }
+.plan .split2 { border-right: 3px solid #8b5cf6 !important; }
