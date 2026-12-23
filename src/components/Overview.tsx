@@ -68,11 +68,12 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
         </div>
       </div>
 
+      <DriverWeek now={now} go={go} />
+
       <ShipDelay rows={d.rows} now={now} openLot={openLot} />
 
       <VaxWeek rows={d.rows} now={now} openLot={openLot} />
 
-      <DriverWeek now={now} go={go} />
 
 
       <Card title="첫출하 예상일 순 — 사육 중인 구간" right={<button className="link" onClick={() => go('lots')}>전체 현황 →</button>}>
