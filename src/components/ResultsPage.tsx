@@ -8,7 +8,7 @@ import { buildResultsXlsx, hasResultsTemplate } from '../lib/resultsXlsx';
 import type { LotRec, ResultAlloc, ShipResult } from '../types';
 import { derive } from '../lib/calc';
 import { askCut, keyOf } from '../lib/link';
-import { Card, Chip, CommitInput, ConfirmButton } from './ui';
+import { Card, CommitInput, ConfirmButton } from './ui';
 
 const PLANTS = ['음성', '비앤피', '농가축산', '에이스푸드림'];
 const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(/[^\d.-]/g, '')) || 0);
@@ -114,15 +114,14 @@ export function ResultsPage() {
         </div>
         {mode === 'week' ? <WeekTable ym={ym} rows={rows} /> : (
         <Card title={`${month}월 일자별${farm ? ` · ${farm}` : ''}`}>
-          {farmList.length > 1 && (
-            <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="농장 필터">
-              <Chip active={!farm} onClick={() => setFarm('')}>전체 {rows.length}차</Chip>
-              {farmList.map(([f, v]) => <Chip key={f} active={farm === f} onClick={() => setFarm(farm === f ? '' : f)}>{f} {v.n}차 · {n0(v.head)}두</Chip>)}
-            </div>
-          )}
           <table className="tbl fit wplan results">
             <thead>
-              <tr><th className="w-day">날짜</th><th>농장</th><th className="w-n">두수</th><th>중량</th><th className="w-n">평체</th><th>출하기사</th><th>도축장</th><th>사육현황 구간</th><th className="w-x" /></tr>
+              <tr><th className="w-day">날짜</th><th>
+                  <select className={`th-filter ${farm ? 'on' : ''}`} value={farm} onChange={(e) => setFarm(e.target.value)} aria-label="농장 필터">
+                    <option value="">농장 ▾</option>
+                    {farmList.map(([f, v]) => <option key={f} value={f}>{f} ({v.n}차)</option>)}
+                  </select>
+                </th><th className="w-n">두수</th><th>중량</th><th className="w-n">평체</th><th>출하기사</th><th>도축장</th><th>사육현황 구간</th><th className="w-x" /></tr>
             </thead>
             <tbody>
               {shown.map((r, i) => {

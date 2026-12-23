@@ -391,3 +391,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .lossgrid .cell.locked.just-closed .inp, .lossgrid tr.empty .cell.locked.just-closed .inp { background: #ffd966; color: #3d2e00; font-weight: 800; }
 .lock-new { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #ffd966; color: #3d2e00; font-size: 12px; font-weight: 700; }
 .surv-bad.loss-bad { padding: 0 5px; margin-top: 1px; }
+/* 엑셀처럼 표 머리글에서 고르는 필터 */
+.th-filter { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; font-weight: inherit; text-align: center; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.th-filter:hover { background: var(--line); }
+.th-filter.on { background: var(--ink); color: var(--bg); }
