@@ -163,6 +163,28 @@ export function ConfirmPage() {
                   </tbody>
                 );
               })}
+              {wk.moves.some((r) => !days.includes(r.date)) && (
+                <tbody className="undated">
+                  {wk.moves.filter((r) => !days.includes(r.date)).map((r, j, rs) => (
+                    <tr key={r.id}>
+                      {j === 0 && <td rowSpan={rs.length} className="w-day undated-day">날짜 미정</td>}
+                      <td className="cell"><CommitInput value={r.source} list="source-list" onCommit={(v) => setMove(r.id, { source: v.trim() })} aria-label="자돈농장" disabled={locked} /></td>
+                      <td className="cell"><CommitInput type="number" value={r.plan ?? ''} onCommit={(v) => setMove(r.id, { plan: num(v) })} aria-label="두수" disabled={locked} /></td>
+                      <td className="cell"><CommitInput value={r.farm} list="farm-list" onCommit={(v) => setMove(r.id, { farm: v.trim() })} aria-label="비육농장" disabled={locked} /></td>
+                      <td className="cell"><CommitInput value={r.barn} onCommit={(v) => setMove(r.id, { barn: v.trim() })} aria-label="동" disabled={locked} /></td>
+                      <td className="cell"><CommitInput value={r.note} onCommit={(v) => setMove(r.id, { note: v })} aria-label="참고" disabled={locked} /></td>
+                      <td>
+                        {!locked && (
+                          <select className="undated-pick" aria-label="날짜 정하기" value="" onChange={(e) => e.target.value && setMove(r.id, { date: e.target.value })}>
+                            <option value="">날짜</option>
+                            {days.map((d, i) => <option key={d} value={d}>{DAYS[i]} {md(d)}</option>)}
+                          </select>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              )}
             </table>
             <datalist id="source-list">{sources.map((f) => <option key={f} value={f} />)}</datalist>
           </Card>

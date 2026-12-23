@@ -187,13 +187,13 @@ function asText(days: Day[], label: string) {
 }
 
 function movesText(wk: ShipWeek, label: string) {
-  const ms = wk.moves.filter((m) => m.source || m.farm || m.plan).sort((a, b) => a.date.localeCompare(b.date));
+  const ms = wk.moves.filter((m) => m.source || m.farm || m.plan).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
   const lines = [`[경기북부 분양] ${label}`, ''];
   const by = new Map<string, MoveRow[]>();
   for (const m of ms) by.set(m.date, [...(by.get(m.date) ?? []), m]);
   for (const [d, rs] of by) {
     const sum = rs.reduce((s, m) => s + (m.plan || 0), 0);
-    lines.push(`■ ${DAYS[new Date(`${d}T00:00:00`).getDay()]} ${md(d)} — ${sum}두`);
+    lines.push(d ? `■ ${DAYS[new Date(`${d}T00:00:00`).getDay()]} ${md(d)} — ${sum}두` : `■ 날짜 미정 — ${sum}두`);
     for (const m of rs) {
       const sub = [m.barn, m.note].filter(Boolean).join(' · ');
       lines.push(`  ${m.source || '자돈 미정'} → ${m.farm || '비육 미정'} ${m.plan ?? '-'}두${sub ? ` (${sub})` : ''}`);
