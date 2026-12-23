@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { isConfPlan, plansWithConfirmed } from '../lib/confirmPlan';
+import { weekLabelDay, weekName } from '../lib/week';
 import { useStore } from '../lib/store';
 import { derive, lotLabel, n0, n1, pct, survCls } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
@@ -37,13 +38,13 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
   const doneThisWeek = (l: LotRec) => l.ships.filter((s) => inWeek(s.date, thisWeek)).reduce((a, s) => a + (Number(s.count) || 0), 0);
   const colTotal = (f: (d: string) => boolean) => rows.reduce((s, { x }) => s + sumWhere(x.plans, f), 0);
 
-  // 달이 바뀌는 첫 주 (주 시작 일요일 기준) 왼쪽에 굵은 선
+  // 달이 바뀌는 첫 주 왼쪽에 굵은 선 (주는 일~토, 평일이 더 많은 달(수요일 기준)에 넣음)
   const months = weeks.reduce<{ m: string; n: number }[]>((a, w) => {
-    const m = w.slice(0, 7);
+    const m = weekName(w).ym;
     if (a.at(-1)?.m === m) a[a.length - 1].n++; else a.push({ m, n: 1 });
     return a;
   }, []);
-  const ms = (w: string, i: number) => (i > 0 && w.slice(0, 7) !== weeks[i - 1].slice(0, 7) ? ' mstart' : '');
+  const ms = (w: string, i: number) => (i > 0 && weekName(w).ym !== weekName(weeks[i - 1]).ym ? ' mstart' : '');
   const last = (plans: PlanEntry[]) => plans.filter((p) => p.auto && !isConfPlan(p)).reduce((m, p) => Math.max(m, p.slot || 0), 0);
   const cell = (key: string, plans: PlanEntry[], f: (d: string) => boolean, cls = '', done = 0) => {
     const ps = pick(plans, f);
@@ -98,7 +99,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
               <tr>
                 {weeks.map((w, i) => (
                   <th key={w} className={`${w === thisWeek ? 'today' : ''}${ms(w, i)}${confWeeks.has(w) ? ' confwk' : ''}`} title={`${md(w)}(일) ~ ${md(addDays(w, 6))}(토) 주, 출하는 월~금`}>
-                    {md(w)}<br /><span className="font-normal">{confWeeks.has(w) ? '확정' : w === thisWeek ? '이번주' : '주'}</span>
+                    {md(weekLabelDay(w))}<br /><span className="font-normal">{confWeeks.has(w) ? '확정' : w === thisWeek ? '이번주' : '주'}</span>
                   </th>
                 ))}
               </tr>

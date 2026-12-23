@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { SEND_MSG, saveImage } from '../lib/share';
 import { addDays, md } from '../lib/date';
-import { DAYS } from '../lib/week';
+import { DAYS, weekLabelDay } from '../lib/week';
 import type { MoveRow, ShipRow, ShipWeek } from '../types';
 
 export type SheetView = 'all' | 'ship' | 'move';
@@ -272,7 +272,7 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
   };
   const txt = () => view === 'move' ? movesText(wk, label) : view === 'ship' || !hasMoves ? asText(days, label) : `${days.length ? asText(days, label) : ''}${days.length ? '\n\n' : ''}${movesText(wk, label)}`;
   const copy = async () => notify((await copyText(txt())) ? '글을 복사했습니다. 카톡에 붙여넣기 하세요.' : '복사하지 못했습니다.');
-  const file = `경기북부${view === 'move' ? '분양' : view === 'ship' ? '출하' : '물류'}_${md(wk.week).replace('/', '-')}주.png`;
+  const file = `경기북부${view === 'move' ? '분양' : view === 'ship' ? '출하' : '물류'}_${md(weekLabelDay(wk.week)).replace('/', '-')}주.png`;
 
   return (
     <div className="sheet-back" onClick={onClose} role="dialog" aria-modal="true" aria-label="기사님용 출하표">

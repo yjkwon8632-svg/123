@@ -79,3 +79,9 @@ export const weekRange = (sun: string) => `${md(sun)}(일) ~ ${md(addDays(sun, 6
 export const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 
+
+/** 주 칸에 적을 날짜: 일요일이 앞 달이면 이 주가 속한 달(수요일 기준)의 1일 (예: 2027-01-31 주 → 2/1) */
+export const weekLabelDay = (sun: string) => {
+  const { ym } = weekName(sun);
+  return sun.slice(0, 7) === ym ? sun : `${ym}-01`;
+};
