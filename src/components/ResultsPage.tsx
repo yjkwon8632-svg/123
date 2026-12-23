@@ -10,7 +10,7 @@ import { derive } from '../lib/calc';
 import { askCut, keyOf } from '../lib/link';
 import { Card, CommitInput, ConfirmButton } from './ui';
 
-const PLANTS = ['음성', '비앤피', '농가축산', '에이스푸드림'];
+const PLANTS = ['음성', '비앤피', '농가축산', '에이스푸드림', '이레팜', '외판'];
 const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(/[^\d.-]/g, '')) || 0);
 const avg = (r: { head: number | null; weight: number | null }) => (r.head && r.weight ? r.weight / r.head : 0);
 const dupKey = (r: Pick<ShipResult, 'date' | 'farm' | 'head' | 'weight'>) => `${r.date}|${r.farm}|${r.head ?? ''}|${r.weight ?? ''}`;
