@@ -22,7 +22,8 @@ export function parseDay(v: string, near: string): string | null {
   const t = v.trim();
   if (!t) return '';
   if (isDate(t)) return t;
-  const m = t.match(/^(?:(\d{2}|\d{4})[-./])?(\d{1,2})[-./]?(\d{1,2})$/);
+  // 월/일만 쓴 경우를 먼저 봄 (12/31이 「2012년 3월 1일」로 읽히지 않게)
+  const m = t.match(/^()(\d{1,2})[-./]?(\d{1,2})$/) ?? t.match(/^(\d{2}|\d{4})[-./](\d{1,2})[-./](\d{1,2})$/);
   if (!m) return null;
   const mo = Number(m[2]);
   const da = Number(m[3]);
