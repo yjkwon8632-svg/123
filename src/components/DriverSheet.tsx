@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { SEND_MSG, saveImage } from '../lib/share';
 import { addDays, md } from '../lib/date';
-import { DAYS, weekLabelDay } from '../lib/week';
+import { DAYS, isHoliday, weekLabelDay } from '../lib/week';
 import type { MoveRow, ShipRow, ShipWeek } from '../types';
 
 export type SheetView = 'all' | 'ship' | 'move';
@@ -134,7 +134,7 @@ function draw(wk: ShipWeek, truck: number, view: SheetView = 'all'): HTMLCanvasE
       }
       // 일자 칸
       const dn = DAYS[new Date(`${d}T00:00:00`).getDay()];
-      const weekend = di === 0 || di === 6;
+      const weekend = di === 0 || di === 6 || isHoliday(d);
       text(dn, xs[0], y + (n * LINE) / 2 - 24, cols[0].w, 24, { size: 19, color: weekend ? '#d62d20' : '#111111' });
       text(`${Number(d.slice(8, 10))}일`, xs[0], y + (n * LINE) / 2, cols[0].w, 24, { size: 18 });
       for (let k = 2; k < cols.length; k++) vline(xs[k], y, y + n * LINE, true);

@@ -3,7 +3,7 @@ import { useStore } from '../lib/store';
 import { derive, n0, newId } from '../lib/calc';
 import type { LotRec, Params } from '../types';
 import { addDays, md, today, weekStart } from '../lib/date';
-import { DAYS, weekName, weekRange } from '../lib/week';
+import { DAYS, isHoliday, weekName, weekRange } from '../lib/week';
 import { SHIP_VENDORS, VENDOR_DEST } from '../types';
 import type { MoveRow, ShipRow, ShipWeek } from '../types';
 import { Card, CommitInput, ConfirmButton } from './ui';
@@ -93,7 +93,7 @@ export function ConfirmPage() {
               {days.map((d, i) => {
                 const rs = wk.rows.filter((r) => r.date === d);
                 return (
-                  <tbody key={d} className={i === 0 || i === 6 ? 'weekend' : ''}>
+                  <tbody key={d} className={i === 0 || i === 6 || isHoliday(d) ? 'weekend' : ''}>
                     {rs.map((r, j) => (
                       <tr key={r.id}>
                         {j === 0 && <DayCell d={d} i={i} span={rs.length + 1} />}
@@ -139,7 +139,7 @@ export function ConfirmPage() {
               {days.map((d, i) => {
                 const rs = wk.moves.filter((r) => r.date === d);
                 return (
-                  <tbody key={d} className={i === 0 || i === 6 ? 'weekend' : ''}>
+                  <tbody key={d} className={i === 0 || i === 6 || isHoliday(d) ? 'weekend' : ''}>
                     {rs.map((r, j) => (
                       <tr key={r.id}>
                         {j === 0 && <DayCell d={d} i={i} span={rs.length + 1} />}
