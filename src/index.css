@@ -410,3 +410,5 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .plan th .samewk { display: block; margin-top: 2px; font-size: 10px; font-weight: 700; color: light-dark(#6d28d9, #c4b5fd); white-space: nowrap; }
 .plan .split1 { border-left: 1.5px solid #8b5cf6 !important; }
 .plan .split2 { border-right: 1.5px solid #8b5cf6 !important; }
+.plan tfoot tr.month-total td { text-align: center; font-weight: 800; font-size: 14px; border-top: 1px solid var(--line); }
+.plan tfoot tr.month-total td.lotcol { text-align: left; }

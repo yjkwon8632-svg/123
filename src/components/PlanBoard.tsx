@@ -138,6 +138,15 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
                 <td className="num">{n0(rows.reduce((s, r) => s + r.x.expected, 0))}</td>
                 {cols.map((c, i) => <td key={c.key} className={`num${ms(c, i)}${c.split ? ` ${c.from === c.sun ? 'split1' : 'split2'}` : ''}`}>{n0(colTotal((p) => inCol(p, c)) + rows.reduce((s, r) => s + doneIn(r.l, c), 0))}</td>)}
               </tr>
+              <tr className="month-total">
+                <td className="lotcol">월별 합계</td>
+                <td />
+                {months.map((g, i) => (
+                  <td key={g.m} colSpan={g.n} className={`num${i ? ' mstart' : ''}`}>
+                    {Number(g.m.slice(5))}월 {n0(cols.filter((c) => c.ym === g.m).reduce((t, c) => t + colTotal((p) => inCol(p, c)) + rows.reduce((s, r) => s + doneIn(r.l, c), 0), 0))}두
+                  </td>
+                ))}
+              </tr>
             </tfoot>
           </table>
         </div>
