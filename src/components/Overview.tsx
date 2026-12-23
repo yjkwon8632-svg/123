@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { derive, groupLabel, n0, nextShipLabel, pct, survCls } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
@@ -6,6 +6,8 @@ import { Card, Kpi } from './ui';
 import { shipDelay } from '../lib/plan';
 import type { Derived } from '../lib/calc';
 import { VAX, dueLabel, pendingVax, type VaxStatus } from '../lib/vax';
+import { weekName } from '../lib/week';
+import { SheetPreview } from './DriverSheet';
 
 export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (v: string) => void }) {
   const { lots, params } = useStore();
@@ -69,6 +71,8 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
       <ShipDelay rows={d.rows} now={now} openLot={openLot} />
 
       <VaxWeek rows={d.rows} now={now} openLot={openLot} />
+
+      <DriverWeek now={now} go={go} />
 
 
       <Card title="첫출하 예상일 순 — 사육 중인 구간" right={<button className="link" onClick={() => go('lots')}>전체 현황 →</button>}>
@@ -203,6 +207,31 @@ function ShipDelay({ rows, now, openLot }: { rows: { l: import('../types').LotRe
       ) : (
         <p className="text-sm text-[var(--muted)]">지연된 배치가 없습니다.</p>
       )}
+    </Card>
+  );
+}
+
+/** 출하계획 기사님용 표: 이번 주 / 다음 주 */
+function DriverWeek({ now, go }: { now: string; go: (v: string) => void }) {
+  const { weeks } = useStore();
+  const [next, setNext] = useState(false);
+  const sun = addDays(weekStart(now), next ? 7 : 0);
+  const wk = weeks[sun];
+  const name = weekName(sun);
+  return (
+    <Card
+      title={<span>출하계획 (기사님용) <span className="text-[13px] font-normal text-[var(--muted)]">{name.label} · {md(sun)}~{md(addDays(sun, 6))}</span></span>}
+      right={
+        <span className="flex items-center gap-2">
+          <span className="seg">
+            <button type="button" className={!next ? 'on' : ''} onClick={() => setNext(false)}>이번 주</button>
+            <button type="button" className={next ? 'on' : ''} onClick={() => setNext(true)}>다음 주</button>
+          </span>
+          <button className="link" onClick={() => go('confirm')}>출하계획 →</button>
+        </span>
+      }
+    >
+      {wk ? <SheetPreview wk={wk} label={name.label} /> : <p className="text-sm text-[var(--muted)]">이 주 출하계획이 아직 없습니다.</p>}
     </Card>
   );
 }

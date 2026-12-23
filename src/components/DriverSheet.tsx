@@ -303,3 +303,30 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
     </div>
   );
 }
+
+/** 기사님용 표 미리보기 (개요 화면): 출하계획 화면의 「기사님용」 이미지와 같은 그림. 누르면 저장·복사 창 */
+export function SheetPreview({ wk, label }: { wk: ShipWeek; label: string }) {
+  const { params } = useStore();
+  const days = useDays(wk);
+  const hasMoves = wk.moves.some((m) => m.source || m.farm || m.plan);
+  const view: SheetView = days.length ? 'all' : 'move';
+  const empty = !days.length && !hasMoves;
+  const [url, setUrl] = useState('');
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try { await Promise.race([document.fonts.load(`700 60px ${FONT}`, '경기북부두'), new Promise((r) => setTimeout(r, 1500))]); } catch { /* 기본 글꼴 */ }
+      if (!live) return;
+      setUrl(empty ? '' : draw(wk, params.truckSize || 60, view).toDataURL('image/png'));
+    })();
+    return () => { live = false; };
+  }, [wk, params.truckSize, view, empty]);
+  if (empty) return <p className="text-sm text-[var(--muted)]">이 주에 출하·분양 계획이 없습니다.</p>;
+  return (
+    <>
+      {url ? <img src={url} alt={`${label} 기사님용 출하계획표`} className="sheet-preview" onClick={() => setOpen(true)} title="눌러서 크게 보기 · 저장 · 복사" /> : <p className="text-sm text-[var(--muted)]">만드는 중…</p>}
+      {open && <DriverSheet wk={wk} label={label} onClose={() => setOpen(false)} />}
+    </>
+  );
+}

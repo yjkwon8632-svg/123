@@ -415,3 +415,4 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .tbl.monthtbl { width: 100%; font-size: 13px; }
 .tbl.monthtbl th, .tbl.monthtbl td { padding: 6px 4px; text-align: center; white-space: nowrap; }
 .tbl.monthtbl th.cur { color: var(--green); }
+.sheet-preview { display: block; width: 100%; max-width: 1000px; height: auto; margin: 0 auto; border: 1px solid var(--line); border-radius: 8px; cursor: zoom-in; }
