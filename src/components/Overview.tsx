@@ -40,7 +40,6 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
   }, [lots, params, now, month]);
 
   const plan7 = d.planByDay.reduce((s, p) => s + p.count, 0);
-  const maxPlan = Math.max(1, ...d.planByDay.map((p) => p.count));
 
   return (
     <div className="flex flex-col gap-5">
@@ -71,19 +70,6 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
 
       <VaxWeek rows={d.rows} now={now} openLot={openLot} />
 
-      <div className="grid grid-cols-1 gap-5">
-        <Card title="향후 7일 출하계획" right={<button className="link" onClick={() => go('plan')}>주별 보기 →</button>}>
-          <div className="grid grid-cols-7 items-end gap-2" style={{ height: 170 }}>
-            {d.planByDay.map((p) => (
-              <div key={p.day} className="flex h-full flex-col items-center justify-end gap-1" title={`${md(p.day)}(${weekday(p.day)}) ${p.count}두`}>
-                <span className="num text-sm">{p.count ? n0(p.count) : ''}</span>
-                <span className="w-full max-w-10 rounded-t-[4px] bg-[var(--bar)]" style={{ height: `${(p.count / maxPlan) * 110}px`, minHeight: p.count ? 4 : 0 }} />
-                <span className={`text-[13px] ${p.day === now ? 'font-bold' : 'text-[var(--muted)]'}`}>{md(p.day)}<br />{weekday(p.day)}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      </div>
 
       <Card title="첫출하 예상일 순 — 사육 중인 구간" right={<button className="link" onClick={() => go('lots')}>전체 현황 →</button>}>
         <div className="scroll">
