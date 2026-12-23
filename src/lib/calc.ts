@@ -80,7 +80,7 @@ export const pct = (v: number, d = 1) => `${(v * 100).toFixed(d)}%`;
 export const SURV_BAD = 0.95;
 /** 폐사 마감된 주인지 (그 주 토요일이 마감일 이하) */
 export const lossLocked = (p: { lossLock?: string }, inDate: string, w: number) => !!p.lossLock && weekSat(inDate, w) <= p.lossLock;
-export const survCls = (v: number) => (v > 0 && v < SURV_BAD ? 'surv-bad' : '');
+export const survCls = (v: number) => (v > 0 && Math.round(v * 1000) < SURV_BAD * 1000 ? 'surv-bad' : ''); // 화면에 보이는 95.0% 는 칠하지 않음
 
 export const lotLabel = (l: LotRec) => `${l.farm}${l.barn ? ` ${l.barn}` : ''}`;
 
