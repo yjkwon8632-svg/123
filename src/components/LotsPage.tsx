@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { lossLocked, survCls, derive, lotLabel, monthLabel, n0, n1, nextShipLabel, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
+import { lossLocked, survCls, derive, lotLabel, monthLabel, n0, n1, pct, shortGroup, weekLossMap, weekLossPatch } from '../lib/calc';
 import type { Derived } from '../lib/calc';
 import { addDays, isDate, md, today, weekNo, weekSat, weekStart, weekSun, ymd } from '../lib/date';
 import type { LotRec, Vaccines } from '../types';
@@ -8,6 +8,7 @@ import { VAX, dueLabel, parseDay } from '../lib/vax';
 import { Chip, CommitInput, ConfirmButton } from './ui';
 import { saveFile } from '../lib/share';
 import { NewLotForm } from './EntryPage';
+import { plansWithConfirmed } from '../lib/confirmPlan';
 
 type Filter = 'open' | 'settled' | 'all';
 type Mode = 'loss' | 'summary';
@@ -163,7 +164,6 @@ function SettleCell({ l }: { l: LotRec }) {
   return (
     <td className="settle" onClick={(e) => e.stopPropagation()}>
       <label className="inline-flex items-center gap-1.5">
-        <input type="checkbox" className="size-5 accent-[#1d8a57]" checked={!!l.settled} onChange={(e) => toggle(e.target.checked)} aria-label={`${lotLabel(l)} 사육비 정산 완료`} />
         <CommitInput
           value={/^\d{4}-\d{2}$/.test(l.settleMonth) ? l.settleMonth.slice(2) : ''}
           placeholder="연-월"
@@ -176,6 +176,7 @@ function SettleCell({ l }: { l: LotRec }) {
           className="month-inp"
           aria-label={`${lotLabel(l)} 정산월`}
         />
+        <input type="checkbox" className="size-5 accent-[#1d8a57]" checked={!!l.settled} onChange={(e) => toggle(e.target.checked)} aria-label={`${lotLabel(l)} 사육비 정산 완료`} />
       </label>
     </td>
   );
@@ -327,6 +328,16 @@ function VaxCell({ l, k, active, now }: { l: LotRec; k: keyof Vaccines; active: 
 }
 
 function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void }) {
+  // 다음 주(일~토) 출하: 출하 예정 표와 같은 계산 (출하계획 확정 주 반영)
+  const { params, weeks: shipWeeks } = useStore();
+  const now = today();
+  const nextWeek = useMemo(() => {
+    const act = rows.filter(({ x }) => x.active);
+    const plans = plansWithConfirmed(act.map((r) => r.l), new Map(act.map((r) => [r.l.id, r.x.plans])), new Map(act.map((r) => [r.l.id, r.x.stock])), shipWeeks, params, now);
+    const a = addDays(weekStart(now), 7), b = addDays(a, 7);
+    return new Map(act.map(({ l }) => [l.id, (plans.get(l.id) ?? []).filter((p) => p.auto && p.date >= a && p.date < b).reduce((s, p) => s + p.count, 0)]));
+  }, [rows, shipWeeks, params, now]);
+  const nextSun = addDays(weekStart(now), 7);
   const tot = rows.reduce(
     (a, { x }) => ({ net: a.net + x.net, loss: a.loss + x.loss, ship: a.ship + x.ship, stock: a.stock + x.stock, exp: a.exp + (x.active ? x.expected : 0) }),
     { net: 0, loss: 0, ship: 0, stock: 0, exp: 0 },
@@ -342,7 +353,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
               <th>출하</th><th>현재고</th><th>육성율</th>
               {VAX.map((v) => <th key={v.key} className="vaxh" title={v.rule}>{v.label}{v.rule && <><br /><span className="font-normal">{v.rule.replace('전입 후 ', '').replace('전입 ', '')}</span></>}</th>)}
               <th>첫출하<br />예상</th>
-              <th className="r">출하예상</th><th className="c-next">다음 출하</th><th className="c-settle">사육비<br />정산</th>
+              <th className="r">출하예상</th><th className="c-next" title={`${md(nextSun)}(일)~${md(addDays(nextSun, 6))}(토)`}>다음주 출하<br /><span className="font-normal">{md(nextSun)}~</span></th><th className="c-settle">사육비<br />정산</th>
             </tr>
           </thead>
           <tbody>
@@ -363,7 +374,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 {VAX.map((v) => <VaxCell key={v.key} l={l} k={v.key} active={x.active} now={today()} />)}
                 <td>{x.active ? md(x.firstShip) : ''}</td>
                 <td className="num">{x.active ? n0(x.expected) : ''}</td>
-                <td className="font-medium text-[var(--green)]">{nextShipLabel(x)}</td>
+                <td className={`num font-medium ${nextWeek.get(l.id) ? 'text-[var(--green)]' : 'text-[var(--muted)]'}`}>{n0(nextWeek.get(l.id) ?? 0)}두</td>
                 <SettleCell l={l} />
               </tr>
             ))}
@@ -382,7 +393,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <td colSpan={4} />
                 <td />
                 <td className="num">{n0(tot.exp)}</td>
-                <td />
+                <td className="num">{n0([...nextWeek.values()].reduce((s, v) => s + v, 0))}두</td>
                 <td />
               </tr>
             </tfoot>

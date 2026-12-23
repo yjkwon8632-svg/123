@@ -194,7 +194,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .tbl.fit .c-num2 { width: 50px; }
 .tbl.fit .c-ins { width: 40px; }
 .tbl.fit .c-settle { width: 84px; }
-.tbl.fit .c-next { width: 92px; }
+.tbl.fit .c-next { width: 70px; }
 .tbl.fit td .link { white-space: nowrap; }
 .lossgrid.fit th.wcol { padding-inline: 0; }
 .lossgrid.fit .cell { padding: 3px 1px; }
