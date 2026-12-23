@@ -3,7 +3,7 @@ import { isConfPlan, plansWithConfirmed } from '../lib/confirmPlan';
 import { useStore } from '../lib/store';
 import { derive, lotLabel, n0, n1, pct, survCls } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
-import type { PlanEntry } from '../types';
+import type { LotRec, PlanEntry } from '../types';
 
 /** 출하계획: 입력 없이 자동 계산된 계획을 주별(월~금 출하)로, 이번 주부터 막탕까지 보여줌 */
 export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
@@ -12,7 +12,9 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
   const truck = params.truckSize || 60;
 
   const all = useMemo(() => {
-    const base = lots.map((l) => ({ l, x: derive(l, params, now) })).filter(({ x }) => x.active)
+    const ws = weekStart(now);
+    // 재고가 남았거나, 이번 주에 출하해서 막 끝난 구간
+    const base = lots.map((l) => ({ l, x: derive(l, params, now) })).filter(({ l, x }) => x.active || l.ships.some((s) => s.date >= ws && s.date < addDays(ws, 7)))
       .sort((a, b) => a.x.firstShip.localeCompare(b.x.firstShip));
     // 출하계획이 확정된 주는 확정 두수로 바꿔 넣음
     const plans = plansWithConfirmed(base.map((r) => r.l), new Map(base.map((r) => [r.l.id, r.x.plans])), new Map(base.map((r) => [r.l.id, r.x.stock])), shipWeeks, params, now);
@@ -31,6 +33,8 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
   const inWeek = (date: string, ws: string) => date >= ws && date < addDays(ws, 7);
   const pick = (plans: PlanEntry[], f: (d: string) => boolean) => plans.filter((p) => p.auto && f(p.date));
   const sumWhere = (plans: PlanEntry[], f: (d: string) => boolean) => pick(plans, f).reduce((s, p) => s + p.count, 0);
+  // 이번 주에 이미 실은 두수 (출하 실적)
+  const doneThisWeek = (l: LotRec) => l.ships.filter((s) => inWeek(s.date, thisWeek)).reduce((a, s) => a + (Number(s.count) || 0), 0);
   const colTotal = (f: (d: string) => boolean) => rows.reduce((s, { x }) => s + sumWhere(x.plans, f), 0);
 
   // 달이 바뀌는 첫 주 (주 시작 일요일 기준) 왼쪽에 굵은 선
@@ -41,9 +45,17 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
   }, []);
   const ms = (w: string, i: number) => (i > 0 && w.slice(0, 7) !== weeks[i - 1].slice(0, 7) ? ' mstart' : '');
   const last = (plans: PlanEntry[]) => plans.filter((p) => p.auto && !isConfPlan(p)).reduce((m, p) => Math.max(m, p.slot || 0), 0);
-  const cell = (key: string, plans: PlanEntry[], f: (d: string) => boolean, cls = '') => {
+  const cell = (key: string, plans: PlanEntry[], f: (d: string) => boolean, cls = '', done = 0) => {
     const ps = pick(plans, f);
     const v = ps.reduce((s, p) => s + p.count, 0);
+    // 이번 주: 실은 것은 「완료」, 아직 안 실은 것은 「(예정)」
+    if (key === thisWeek) return (
+      <td key={key} className={`pcell ${cls} ${v || done ? 'has' : ''} ${done && !v ? 'done' : ''}`}
+        title={[done ? `이번 주 출하 완료 ${done}두` : '', ...ps.map((p) => `${md(p.date)}(${weekday(p.date)}) ${p.count}두 예정`)].filter(Boolean).join('\n') || undefined}>
+        {done ? <><b>{n0(done)}</b><span>완료</span></> : null}
+        {v ? <><b>{n0(v)}</b><span>(예정)</span></> : null}
+      </td>
+    );
     return (
       <td key={key} className={`pcell ${cls} ${v ? 'has' : ''}`}
         title={ps.map((p) => `${isConfPlan(p) ? '출하계획 확정' : `출하 ${p.slot}주차`} · ${md(p.date)}(${weekday(p.date)}) ${p.count}두 · 약 ${p.loads}차`).join('\n') || undefined}>
@@ -62,6 +74,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
           막탕은 {params.lastLoads}차({params.lastLoads * truck}두) 이내로 맞추며 두수는 10두 단위로 반올림합니다. 출하는 월~금만 잡고(주말이면 월요일로), 이번 주부터 마지막 막탕 주까지 주별로 한 화면에 보여줍니다(농가 칸에 마우스를 올리면 상세). 폐사·출하 실적을 넣으면 바로 다시 계산됩니다.
           칸 아래 작은 글씨는 출하 몇 주차인지와 상차 차수입니다.
           {' '}<b>출하계획에서 주간 확정한 주</b>(파란 머리글)는 확정 두수를 농장별로 먼저 들어온 구간부터 넣고, 그다음 주부터 남은 재고로 다시 계산합니다.
+          {' '}<b>이번 주</b>는 이미 실은 두수를 「완료」로, 출하계획에서 아직 안 실은 두수를 「(예정)」으로 보여줍니다.
         </p>
       </div>
       <div className="card p-0">
@@ -100,7 +113,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
                     <div className="sub">첫출하 {md(x.firstShip)}{x.ship ? ` · 실적 ${n0(x.ship)}` : ''}</div>
                   </td>
                   <td className="num font-semibold">{n0(x.expected)}</td>
-                  {weeks.map((w, i) => cell(w, x.plans, (p) => inWeek(p, w), `${w === thisWeek ? 'today' : ''}${ms(w, i)}`))}
+                  {weeks.map((w, i) => cell(w, x.plans, (p) => inWeek(p, w), `${w === thisWeek ? 'today' : ''}${ms(w, i)}`, w === thisWeek ? doneThisWeek(l) : 0))}
                 </tr>
               ))}
             </tbody>
@@ -108,7 +121,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
               <tr>
                 <td className="lotcol">{farm ? `${farm} 합계` : '합계'} ({rows.length}개 구간)</td>
                 <td className="num">{n0(rows.reduce((s, r) => s + r.x.expected, 0))}</td>
-                {weeks.map((w, i) => <td key={w} className={`num${ms(w, i)}`}>{n0(colTotal((p) => inWeek(p, w)))}</td>)}
+                {weeks.map((w, i) => <td key={w} className={`num${ms(w, i)}`}>{n0(colTotal((p) => inWeek(p, w)) + (w === thisWeek ? rows.reduce((s, r) => s + doneThisWeek(r.l), 0) : 0))}</td>)}
               </tr>
             </tfoot>
           </table>

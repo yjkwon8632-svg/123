@@ -13,7 +13,8 @@ export const isConfPlan = (p: PlanEntry) => p.id.startsWith('conf-');
  */
 export function plansWithConfirmed(lots: LotRec[], base: Map<string, PlanEntry[]>, stock: Map<string, number>, weeks: Record<string, ShipWeek>, p: Params, now: string) {
   const thisWeek = weekStart(now);
-  const conf = Object.values(weeks).filter((w) => w.done && w.week >= thisWeek).map((w) => w.week).sort();
+  // 확정한 주 + 이번 주(계획이 있으면 확정 전이라도 이번 주 남은 출하는 계획대로)
+  const conf = [...new Set([...Object.values(weeks).filter((w) => w.done && w.week >= thisWeek).map((w) => w.week), ...(weeks[thisWeek]?.rows.length ? [thisWeek] : [])])].sort();
   if (!conf.length) return base;
   const cut = addDays(conf[conf.length - 1], 7); // 이 날부터 다시 자동계산
   const confSet = new Set(conf);
@@ -32,8 +33,22 @@ export function plansWithConfirmed(lots: LotRec[], base: Map<string, PlanEntry[]
     if (l.settled || (stock.get(l.id) ?? 0) <= 0) continue;
     byFarm.set(l.farm, [...(byFarm.get(l.farm) ?? []), l]);
   }
+  const weekEnd = addDays(thisWeek, 7);
+  const doneFarm = new Map<string, number>(); // 이번 주에 이미 실은 두수 (농장별)
+  for (const l of lots) for (const sh of l.ships) if (sh.date >= thisWeek && sh.date < weekEnd) doneFarm.set(l.farm, (doneFarm.get(l.farm) ?? 0) + (Number(sh.count) || 0));
   for (const wk of conf) {
-    const rows = [...weeks[wk].rows].filter((r) => r.date >= now).sort((a, b) => a.date.localeCompare(b.date));
+    let rows = [...weeks[wk].rows].sort((a, b) => a.date.localeCompare(b.date));
+    if (wk === thisWeek) {
+      // 계획보다 조금 덜 실은 것(반 차 미만)은 다 실은 것으로 봄
+      const rest = (n: number) => (n >= (p.truckSize || 60) / 2 ? n : 0);
+      // 이번 주: 농장별 계획 − 이미 실은 두수 = 남은 예정 (오늘 이후 날짜로)
+      const by = new Map<string, { n: number; date: string; id: string }>();
+      for (const r of rows) {
+        const f = r.farm.trim(); const v = by.get(f) ?? { n: 0, date: now, id: r.id };
+        v.n += Number(r.conf ?? r.plan) || 0; if (r.date > v.date) v.date = r.date; by.set(f, v);
+      }
+      rows = [...by.entries()].map(([farm, v]) => ({ ...rows[0], id: v.id, farm, date: v.date, plan: rest(v.n - (doneFarm.get(farm) ?? 0)), conf: null }));
+    } else rows = rows.filter((r) => r.date >= now);
     for (const r of rows) {
       let need = Number(r.conf ?? r.plan) || 0;
       for (const l of byFarm.get(r.farm.trim()) ?? []) {
