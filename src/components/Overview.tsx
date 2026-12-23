@@ -10,7 +10,9 @@ import { weekName } from '../lib/week';
 import { SheetPreview } from './DriverSheet';
 
 export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (v: string) => void }) {
-  const { lots, params } = useStore();
+  const { lots, params, results } = useStore();
+  // 출하 실적은 「출하실적」 화면 자료(계근표·엑셀) 기준
+  const resHead = (ym: string) => (results[ym]?.rows ?? []).reduce((s, r) => s + (Number(r.head) || 0), 0);
   const now = today();
   const month = now.slice(0, 7);
 
@@ -20,7 +22,7 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
     const stock = active.reduce((s, r) => s + r.x.stock, 0);
     const net = active.reduce((s, r) => s + r.x.net, 0);
     const surv = net ? active.reduce((s, r) => s + r.x.ship + r.x.stock, 0) / net : 0;
-    const shipMonth = lots.flatMap((l) => l.ships).filter((s) => s.date.startsWith(month)).reduce((s, x) => s + x.count, 0);
+    const shipMonth = resHead(month);
     const wk = weekStart(now);
     const lossWeek = lots.flatMap((l) => l.losses).filter((x) => x.date >= wk && x.date <= now).reduce((s, x) => s + x.count, 0);
     const next7 = Array.from({ length: 7 }, (_, i) => addDays(now, i));
@@ -35,11 +37,11 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
     const shipByMonth = months.map((m) => ({
       key: m,
       label: `${Number(m.slice(5))}월`,
-      value: lots.flatMap((l) => l.ships).filter((s) => s.date.startsWith(m)).reduce((s, x) => s + x.count, 0),
+      value: resHead(m),
     }));
     const upcoming = [...active].sort((a, b) => a.x.firstShip.localeCompare(b.x.firstShip));
     return { rows, active, stock, surv, shipMonth, lossWeek, planByDay, farms, shipByMonth, upcoming };
-  }, [lots, params, now, month]);
+  }, [lots, params, now, month, results]);
 
   // 금주·차주 출하계획 (출하계획 화면 두수: 확정 있으면 확정, 없으면 계획)
   const { weeks } = useStore();
