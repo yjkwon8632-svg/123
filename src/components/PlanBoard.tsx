@@ -25,6 +25,8 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
   const sumWhere = (plans: PlanEntry[], f: (d: string) => boolean) => pick(plans, f).reduce((s, p) => s + p.count, 0);
   const colTotal = (f: (d: string) => boolean) => rows.reduce((s, { x }) => s + sumWhere(x.plans, f), 0);
 
+  // 달이 바뀌는 첫 주 (주 시작 일요일 기준) 왼쪽에 굵은 선
+  const ms = (w: string, i: number) => (i > 0 && w.slice(0, 7) !== weeks[i - 1].slice(0, 7) ? ' mstart' : '');
   const last = (plans: PlanEntry[]) => plans.filter((p) => p.auto).reduce((m, p) => Math.max(m, p.slot || 0), 0);
   const cell = (key: string, plans: PlanEntry[], f: (d: string) => boolean, cls = '') => {
     const ps = pick(plans, f);
@@ -55,8 +57,8 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
               <tr>
                 <th className="lotcol">농가 · 동</th>
                 <th className="expcol">출하<br />예상</th>
-                {weeks.map((w) => (
-                  <th key={w} className={w === thisWeek ? 'today' : ''} title={`${md(w)}(일) ~ ${md(addDays(w, 6))}(토) 주, 출하는 월~금`}>
+                {weeks.map((w, i) => (
+                  <th key={w} className={`${w === thisWeek ? 'today' : ''}${ms(w, i)}`} title={`${md(w)}(일) ~ ${md(addDays(w, 6))}(토) 주, 출하는 월~금`}>
                     {md(w)}<br /><span className="font-normal">{w === thisWeek ? '이번주' : '주'}</span>
                   </th>
                 ))}
@@ -71,7 +73,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
                     <div className="sub">첫출하 {md(x.firstShip)}{x.ship ? ` · 실적 ${n0(x.ship)}` : ''}</div>
                   </td>
                   <td className="num font-semibold">{n0(x.expected)}</td>
-                  {weeks.map((w) => cell(w, x.plans, (p) => inWeek(p, w), w === thisWeek ? 'today' : ''))}
+                  {weeks.map((w, i) => cell(w, x.plans, (p) => inWeek(p, w), `${w === thisWeek ? 'today' : ''}${ms(w, i)}`))}
                 </tr>
               ))}
             </tbody>
@@ -79,7 +81,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
               <tr>
                 <td className="lotcol">합계 ({rows.length}개 구간)</td>
                 <td className="num">{n0(rows.reduce((s, r) => s + r.x.expected, 0))}</td>
-                {weeks.map((w) => <td key={w} className="num">{n0(colTotal((p) => inWeek(p, w)))}</td>)}
+                {weeks.map((w, i) => <td key={w} className={`num${ms(w, i)}`}>{n0(colTotal((p) => inWeek(p, w)))}</td>)}
               </tr>
             </tfoot>
           </table>

@@ -398,3 +398,5 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .farm-search { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); }
 .farm-search input { border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; width: 9em; }
 .farm-search:focus-within { border-color: var(--ink); }
+/* 출하 예정: 달이 바뀌는 주 왼쪽 굵은 선 */
+.plan th.mstart, .plan td.mstart { border-left: 3px solid var(--ink); }
