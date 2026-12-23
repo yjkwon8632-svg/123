@@ -9,6 +9,7 @@ import type { MoveRow, ShipRow, ShipWeek } from '../types';
 import { Card, CommitInput, ConfirmButton } from './ui';
 import { DriverSheet } from './DriverSheet';
 import { RawReport } from './RawReport';
+import { saveFile } from '../lib/share';
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(/[^\d.-]/g, '')) || 0);
 const sumOf = (xs: { plan: number | null }[]) => xs.reduce((s, x) => s + (x.plan || 0), 0);
@@ -72,6 +73,7 @@ export function ConfirmPage() {
         <span className="text-[13px] opacity-80">출하 {n0(planT)}두 · {wk.rows.filter((r) => r.plan).length}차{wk.moves.length ? ` · 분양 ${n0(sumOf(wk.moves))}두` : ''}</span>
         <span className="ml-auto flex flex-wrap gap-2">
           <button className="btn btn-dark btn-sm" onClick={() => setDriver(true)} disabled={!wk.rows.length && !wk.moves.length}>기사님용 보기</button>
+          {wk.done && <UploadExcelButton wk={wk} />}
           <button className={`btn btn-sm ${wk.done ? 'btn-line' : 'btn-dark'}`} onClick={toggleDone}>{wk.done ? '🔒 확정 풀기' : '주간 확정 완료'}</button>
         </span>
       </div>
@@ -262,4 +264,23 @@ function ExpectedShips({ lots, params, sun, label }: { lots: LotRec[]; params: P
       ) : <p className="text-sm text-[var(--muted)]">이 주에 출하 예정인 동이 없습니다.</p>}
     </Card>
   );
+}
+
+/** 확정한 주: 업로드용 엑셀(사용자 양식 Upload 시트)로 저장 */
+function UploadExcelButton({ wk }: { wk: ShipWeek }) {
+  const { notify } = useStore();
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const { buildUploadXlsx, hasUploadTemplate } = await import('../lib/uploadXlsx');
+      if (!(await hasUploadTemplate())) { notify('업로드 엑셀 양식이 없습니다.', 'err'); return; }
+      const { blob, problems, fileName, count } = await buildUploadXlsx(wk);
+      const res = await saveFile(blob, fileName);
+      if (res === 'host') notify('이 화면에서는 파일 저장이 막혀 있습니다. 브라우저로 열어 다시 해보세요.', 'err');
+      else if (res === 'saved') notify(problems.length ? `${count}차를 저장했습니다. 확인할 점: ${problems.join(' / ')}` : `${count}차를 업로드 엑셀로 저장했습니다.`, problems.length ? 'err' : 'ok');
+    } catch { notify('엑셀 파일을 만들지 못했습니다.', 'err'); }
+    finally { setBusy(false); }
+  };
+  return <button className="btn btn-dark btn-sm" onClick={save} disabled={busy || !wk.rows.length} title="확정한 출하계획을 업로드 양식(Upload 시트)으로 저장">{busy ? '만드는 중…' : '업로드 엑셀 저장'}</button>;
 }
