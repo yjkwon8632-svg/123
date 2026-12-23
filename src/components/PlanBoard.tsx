@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { isConfPlan, plansWithConfirmed } from '../lib/confirmPlan';
 import { useStore } from '../lib/store';
-import { derive, lotLabel, n0, pct, survCls } from '../lib/calc';
+import { derive, lotLabel, n0, n1, pct, survCls } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
 import type { PlanEntry } from '../types';
 
@@ -61,7 +61,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
           1주차는 재고의 {Math.round(params.firstRate * 100)}%({truck / 2}두 미만이면 한 주 미룸), 그다음 주부터 남은 두수를 {params.curve.join(':')}로 나누고,
           막탕은 {params.lastLoads}차({params.lastLoads * truck}두) 이내로 맞추며 두수는 10두 단위로 반올림합니다. 출하는 월~금만 잡고(주말이면 월요일로), 이번 주부터 마지막 막탕 주까지 주별로 한 화면에 보여줍니다(농가 칸에 마우스를 올리면 상세). 폐사·출하 실적을 넣으면 바로 다시 계산됩니다.
           칸 아래 작은 글씨는 출하 몇 주차인지와 상차 차수입니다.
-          <b>출하계획에서 주간 확정한 주</b>(파란 머리글)는 확정 두수를 농장별로 먼저 들어온 구간부터 넣고, 그다음 주부터 남은 재고로 다시 계산합니다.
+          {' '}<b>출하계획에서 주간 확정한 주</b>(파란 머리글)는 확정 두수를 농장별로 먼저 들어온 구간부터 넣고, 그다음 주부터 남은 재고로 다시 계산합니다.
         </p>
       </div>
       <div className="card p-0">
@@ -95,6 +95,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
                 <tr key={l.id}>
                   <td className="lotcol" title={`전입 ${ymd(l.inDate)} · 첫출하 예상 ${md(x.firstShip)} · 출하 실적 ${n0(x.ship)}두 · 육성율 ${pct(x.survival)}`}>
                     <button className="link font-medium" onClick={() => openLot(l.id)}>{lotLabel(l)}</button>
+                    <div className="sub">전입 {ymd(l.inDate)} · 평체 {x.avgW ? `${n1(x.avgW)}kg` : '-'}</div>
                     <div className="sub">재고 {n0(x.stock)} · 육성율 <span className={survCls(x.survival)}>{pct(x.survival)}</span></div>
                     <div className="sub">첫출하 {md(x.firstShip)}{x.ship ? ` · 실적 ${n0(x.ship)}` : ''}</div>
                   </td>
