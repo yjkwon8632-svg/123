@@ -8,7 +8,7 @@ import { buildResultsXlsx, hasResultsTemplate } from '../lib/resultsXlsx';
 import type { LotRec, ResultAlloc, ShipResult } from '../types';
 import { derive } from '../lib/calc';
 import { askCut, keyOf } from '../lib/link';
-import { Card, CommitInput, ConfirmButton } from './ui';
+import { Card, Chip, CommitInput, ConfirmButton } from './ui';
 
 const PLANTS = ['음성', '비앤피', '농가축산', '에이스푸드림'];
 const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(/[^\d.-]/g, '')) || 0);
@@ -40,6 +40,14 @@ export function ResultsPage() {
   const [sample, setSample] = useState<SampleFn | null>(null);
   const [maxImgs, setMaxImgs] = useState(0);
   const rows = useMemo(() => [...(results[ym]?.rows ?? [])].sort(byDate), [results, ym]);
+  const [farm, setFarm] = useState('');
+  // 이 달에 출하한 농장 (두수 많은 순)
+  const farmList = useMemo(() => {
+    const m = new Map<string, { n: number; head: number }>();
+    for (const r of rows) { const f = r.farm.trim(); if (!f) continue; const v = m.get(f) ?? { n: 0, head: 0 }; v.n++; v.head += r.head || 0; m.set(f, v); }
+    return [...m.entries()].sort((a, b) => b[1].head - a[1].head);
+  }, [rows]);
+  const shown = useMemo(() => (farm ? rows.filter((r) => r.farm.trim() === farm) : rows), [rows, farm]);
 
   useEffect(() => {
     let live = true;
@@ -69,6 +77,7 @@ export function ResultsPage() {
 
   if (!loaded) return <p className="py-20 text-center text-[var(--muted)]">데이터를 불러오는 중…</p>;
 
+  const stot = shown.reduce((a, r) => ({ head: a.head + (r.head || 0), weight: a.weight + (r.weight || 0) }), { head: 0, weight: 0 });
   const tot = rows.reduce((a, r) => ({ head: a.head + (r.head || 0), weight: a.weight + (r.weight || 0) }), { head: 0, weight: 0 });
   const month = Number(ym.slice(5));
 
@@ -80,9 +89,9 @@ export function ResultsPage() {
           <p className="text-sm text-[var(--muted)]">카톡으로 받은 계량증명서·출고확인서 사진을 올리면 Claude 가 읽어 한 줄씩 넣습니다. 칸을 눌러 바로 고칠 수 있습니다.<br />새로 넣은 출하는 사육현황 출하 기록에 먼저 들어온 구간부터(선입선출) 자동으로 들어갑니다. 가장 오래된 구간의 재고가 {askCut(params)}두(약 1차) 이하로 남으면 어느 구간에 몇 두를 넣을지 여쭤봅니다.</p>
         </div>
         <div className="weeknav">
-          <button className="btn btn-line btn-sm" onClick={() => setYm(addMonths(ym, -1))} aria-label="이전 달">◀</button>
+          <button className="btn btn-line btn-sm" onClick={() => { setYm(addMonths(ym, -1)); setFarm(''); }} aria-label="이전 달">◀</button>
           <div className="text-center text-[17px] font-bold">{month}월</div>
-          <button className="btn btn-line btn-sm" onClick={() => setYm(addMonths(ym, 1))} aria-label="다음 달">▶</button>
+          <button className="btn btn-line btn-sm" onClick={() => { setYm(addMonths(ym, 1)); setFarm(''); }} aria-label="다음 달">▶</button>
         </div>
       </div>
 
@@ -104,14 +113,20 @@ export function ResultsPage() {
           <button role="tab" aria-selected={mode === 'week'} className={mode === 'week' ? 'on' : ''} onClick={() => setMode('week')}>주차별</button>
         </div>
         {mode === 'week' ? <WeekTable ym={ym} rows={rows} /> : (
-        <Card title={`${month}월 일자별`}>
+        <Card title={`${month}월 일자별${farm ? ` · ${farm}` : ''}`}>
+          {farmList.length > 1 && (
+            <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="농장 필터">
+              <Chip active={!farm} onClick={() => setFarm('')}>전체 {rows.length}차</Chip>
+              {farmList.map(([f, v]) => <Chip key={f} active={farm === f} onClick={() => setFarm(farm === f ? '' : f)}>{f} {v.n}차 · {n0(v.head)}두</Chip>)}
+            </div>
+          )}
           <table className="tbl fit wplan results">
             <thead>
               <tr><th className="w-day">날짜</th><th>농장</th><th className="w-n">두수</th><th>중량</th><th className="w-n">평체</th><th>출하기사</th><th>도축장</th><th>사육현황 구간</th><th className="w-x" /></tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => {
-                const first = i === 0 || rows[i - 1].date !== r.date;
+              {shown.map((r, i) => {
+                const first = i === 0 || shown[i - 1].date !== r.date;
                 return (
                   <tr key={r.id} className={first && i ? 'day-first' : ''}>
                     <td className="cell"><CommitInput value={dayLabel(r.date)} onCommit={(v) => { const d = parseDay(v, r.date); if (d) setRow(r.id, { date: d }); }} aria-label="날짜" title="12/3 처럼 입력" /></td>
@@ -126,11 +141,11 @@ export function ResultsPage() {
                   </tr>
                 );
               })}
-              {!rows.length && <tr><td colSpan={9} className="py-10 text-center text-[var(--muted)]">아직 출하실적이 없습니다.</td></tr>}
+              {!shown.length && <tr><td colSpan={9} className="py-10 text-center text-[var(--muted)]">아직 출하실적이 없습니다.</td></tr>}
             </tbody>
-            {rows.length > 0 && (
+            {shown.length > 0 && (
               <tfoot>
-                <tr><td colSpan={2}>합계 ({rows.length}차)</td><td className="num">{n0(tot.head)}</td><td className="num">{n0(tot.weight)}</td><td className="num">{tot.head ? n1(tot.weight / tot.head) : ''}</td><td colSpan={4} /></tr>
+                <tr><td colSpan={2}>{farm ? `${farm} 합계` : '합계'} ({shown.length}차)</td><td className="num">{n0(stot.head)}</td><td className="num">{n0(stot.weight)}</td><td className="num">{stot.head ? n1(stot.weight / stot.head) : ''}</td><td colSpan={4} /></tr>
               </tfoot>
             )}
           </table>
