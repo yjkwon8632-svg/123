@@ -129,13 +129,14 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
 function VaxWeek({ rows, now, openLot }: { rows: { l: import('../types').LotRec; x: { active: boolean } }[]; now: string; openLot: (id: string) => void }) {
   const ws = weekStart(now);
   const lots = rows.map((r) => ({ l: r.l, active: r.x.active }));
-  const lists = VAX.map((v) => ({ v, list: pendingVax(lots, v.key, now) }));
+  // 예정은 D-14 이내만 (지난 것·이번 주·미입력은 그대로)
+  const lists = VAX.map((v) => ({ v, list: pendingVax(lots, v.key, now).filter((r) => r.status !== 'later' || -r.days <= 14) }));
   const lateTotal = lists.reduce((s, { list }) => s + list.filter((r) => r.status === 'late').length, 0);
   const label: Record<VaxStatus, string> = { late: '지남', week: '이번 주', later: '예정', nodate: '미입력' };
   return (
     <Card
       title={<span>접종 예정 {lateTotal > 0 && <span className="vax-alert">날짜 지남 {lateTotal}건</span>}</span>}
-      right={<span className="text-[13px] text-[var(--muted)]">이번 주 {md(ws)}~{md(addDays(ws, 6))} · 날짜·o(완료)·x(안 함)를 넣으면 목록에서 빠집니다</span>}
+      right={<span className="text-[13px] text-[var(--muted)]">이번 주 {md(ws)}~{md(addDays(ws, 6))} · D-14 이내만 표시 · 날짜·o(완료)·x(안 함)를 넣으면 목록에서 빠집니다</span>}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {lists.map(({ v, list }) => (
