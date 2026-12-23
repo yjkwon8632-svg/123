@@ -41,7 +41,16 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
     return { rows, active, stock, surv, shipMonth, lossWeek, planByDay, farms, shipByMonth, upcoming };
   }, [lots, params, now, month]);
 
-  const plan7 = d.planByDay.reduce((s, p) => s + p.count, 0);
+  // 금주·차주 출하계획 (출하계획 화면 두수: 확정 있으면 확정, 없으면 계획)
+  const { weeks } = useStore();
+  const thisSun = weekStart(now);
+  const nextSun = addDays(thisSun, 7);
+  const weekTotal = (sun: string) => {
+    const w = weeks[sun];
+    return w ? w.rows.reduce((s, r) => s + (Number(r.conf ?? r.plan) || 0), 0) : null;
+  };
+  const thisPlan = weekTotal(thisSun);
+  const nextPlan = weekTotal(nextSun);
 
   return (
     <div className="flex flex-col gap-5">
@@ -64,7 +73,20 @@ export function Overview({ openLot, go }: { openLot: (id: string) => void; go: (
           <Kpi label="사육중 평균 육성율" value={pct(d.surv)} note={`기준 ${pct(params.survivalCut, 0)}`} />
           <Kpi label="이번 주 손실 (일~토)" value={n0(d.lossWeek)} unit="두" />
           <Kpi label={`${Number(month.slice(5))}월 출하 실적`} value={n0(d.shipMonth)} unit="두" />
-          <Kpi label="향후 7일 출하계획" value={n0(plan7)} unit="두" />
+          <div className="kpi">
+            <div className="grid grid-cols-2 gap-2">
+              {[{ t: '금주 출하계획', v: thisPlan, sun: thisSun }, { t: '차주 출하계획', v: nextPlan, sun: nextSun }].map((k) => (
+                <button key={k.t} type="button" className="text-left" onClick={() => go('confirm')} title={`${md(k.sun)}~${md(addDays(k.sun, 6))} · 출하계획 보기`}>
+                  <div className="text-[13px] font-medium opacity-75">{k.t}</div>
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="num text-[clamp(22px,3vw,30px)] leading-none font-bold">{k.v === null ? '-' : n0(k.v)}</span>
+                    {k.v !== null && <span className="text-sm opacity-70">두</span>}
+                  </div>
+                  <div className="mt-2 text-[12px] opacity-75">{md(k.sun)}~{md(addDays(k.sun, 6))}{k.v === null ? ' · 미입력' : ''}</div>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
