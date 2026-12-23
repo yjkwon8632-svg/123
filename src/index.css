@@ -400,3 +400,5 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .farm-search:focus-within { border-color: var(--ink); }
 /* 출하 예정: 달이 바뀌는 주 왼쪽 굵은 선 */
 .plan th.mstart, .plan td.mstart { border-left: 3px solid var(--ink); }
+.plan .month-row th.month { font-size: 14px; font-weight: 800; border-bottom: 3px solid var(--ink); }
+.plan .lotcol .th-filter { text-align: left; }

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { derive, lotLabel, n0, pct, survCls } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
@@ -10,15 +10,19 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
   const now = today();
   const truck = params.truckSize || 60;
 
-  const rows = useMemo(
+  const all = useMemo(
     () => lots.map((l) => ({ l, x: derive(l, params, now) })).filter(({ x }) => x.active)
       .sort((a, b) => a.x.firstShip.localeCompare(b.x.firstShip)),
     [lots, params, now],
   );
+  // 엑셀처럼 「농가 · 동」 머리글에서 농장을 골라 봄
+  const [farm, setFarm] = useState('');
+  const farms = useMemo(() => [...new Set(all.map(({ l }) => l.farm))].sort((a, b) => a.localeCompare(b, 'ko')), [all]);
+  const rows = farm ? all.filter(({ l }) => l.farm === farm) : all;
 
   // 이번 주부터 가장 늦은 막탕 주까지 주별(일~토) 칸
   const thisWeek = weekStart(now);
-  const lastDate = rows.flatMap(({ x }) => x.plans.filter((p) => p.auto).map((p) => p.date)).reduce((m, d) => (d > m ? d : m), now);
+  const lastDate = all.flatMap(({ x }) => x.plans.filter((p) => p.auto).map((p) => p.date)).reduce((m, d) => (d > m ? d : m), now);
   const weeks = Array.from({ length: diffDays(thisWeek, weekStart(lastDate)) / 7 + 1 }, (_, i) => addDays(thisWeek, i * 7));
   const inWeek = (date: string, ws: string) => date >= ws && date < addDays(ws, 7);
   const pick = (plans: PlanEntry[], f: (d: string) => boolean) => plans.filter((p) => p.auto && f(p.date));
@@ -26,6 +30,11 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
   const colTotal = (f: (d: string) => boolean) => rows.reduce((s, { x }) => s + sumWhere(x.plans, f), 0);
 
   // 달이 바뀌는 첫 주 (주 시작 일요일 기준) 왼쪽에 굵은 선
+  const months = weeks.reduce<{ m: string; n: number }[]>((a, w) => {
+    const m = w.slice(0, 7);
+    if (a.at(-1)?.m === m) a[a.length - 1].n++; else a.push({ m, n: 1 });
+    return a;
+  }, []);
   const ms = (w: string, i: number) => (i > 0 && w.slice(0, 7) !== weeks[i - 1].slice(0, 7) ? ' mstart' : '');
   const last = (plans: PlanEntry[]) => plans.filter((p) => p.auto).reduce((m, p) => Math.max(m, p.slot || 0), 0);
   const cell = (key: string, plans: PlanEntry[], f: (d: string) => boolean, cls = '') => {
@@ -54,9 +63,21 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
         <div className="scroll">
           <table className="tbl plan">
             <thead>
+              <tr className="month-row">
+                <th className="lotcol" rowSpan={2}>
+                  <select className={`th-filter ${farm ? 'on' : ''}`} value={farm} onChange={(e) => setFarm(e.target.value)} aria-label="농가 필터">
+                    <option value="">농가 · 동 ▾</option>
+                    {farms.map((f) => <option key={f} value={f}>{f}</option>)}
+                  </select>
+                </th>
+                <th className="expcol" rowSpan={2}>출하<br />예상</th>
+                {months.map((g, i) => (
+                  <th key={g.m} colSpan={g.n} className={`month${i ? ' mstart' : ''}`}>
+                    {g.m.slice(0, 4) !== now.slice(0, 4) ? `${g.m.slice(0, 4)}년 ` : ''}{Number(g.m.slice(5))}월
+                  </th>
+                ))}
+              </tr>
               <tr>
-                <th className="lotcol">농가 · 동</th>
-                <th className="expcol">출하<br />예상</th>
                 {weeks.map((w, i) => (
                   <th key={w} className={`${w === thisWeek ? 'today' : ''}${ms(w, i)}`} title={`${md(w)}(일) ~ ${md(addDays(w, 6))}(토) 주, 출하는 월~금`}>
                     {md(w)}<br /><span className="font-normal">{w === thisWeek ? '이번주' : '주'}</span>
@@ -79,7 +100,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
             </tbody>
             <tfoot>
               <tr>
-                <td className="lotcol">합계 ({rows.length}개 구간)</td>
+                <td className="lotcol">{farm ? `${farm} 합계` : '합계'} ({rows.length}개 구간)</td>
                 <td className="num">{n0(rows.reduce((s, r) => s + r.x.expected, 0))}</td>
                 {weeks.map((w, i) => <td key={w} className={`num${ms(w, i)}`}>{n0(colTotal((p) => inWeek(p, w)))}</td>)}
               </tr>
