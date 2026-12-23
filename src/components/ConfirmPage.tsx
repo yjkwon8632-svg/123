@@ -13,7 +13,7 @@ import { RawReport } from './RawReport';
 const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(/[^\d.-]/g, '')) || 0);
 const sumOf = (xs: { plan: number | null }[]) => xs.reduce((s, x) => s + (x.plan || 0), 0);
 
-/** 출하계획 업무: 경기북부 주간 물류계획 (인천 출하 + 분양) */
+/** 출하계획 업무: 경기북부 주간 물류계획 (출하계획 + 분양) */
 export function ConfirmPage() {
   const { weeks, patchWeek, lots, params, loaded, user } = useStore();
   const [sun, setSun] = useState(() => addDays(weekStart(today()), 7)); // 기본: 차주
@@ -78,7 +78,7 @@ export function ConfirmPage() {
 
       <div className="confirm-grid">
         <div className="flex min-w-0 flex-col gap-4">
-          <Card title={`인천 출하 — 출하계 ${n0(planT)}두`} right={
+          <Card title={`출하계획 — 출하계 ${n0(planT)}두`} right={
             <span className="flex items-center gap-2">
               <span className="text-[13px] text-[var(--muted)]">막탕은 참고 칸에 적으면 빨갛게 보입니다</span>
               {!locked && wk.rows.length > 0 && <ConfirmButton className="btn-sm btn-line" armedLabel="출하 전부 지울까요? 한 번 더" onConfirm={() => save(() => ({ rows: [] }), '출하 계획을 초기화했습니다.')}>출하 초기화</ConfirmButton>}

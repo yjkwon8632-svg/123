@@ -118,7 +118,7 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
         <ReportTable block={r.cum} tone="cum" />
       </div>
       <p className="mt-2 text-[12px] text-[var(--muted)]">
-        왼쪽 주 표의 원료돈·요청·확정에 바로 입력합니다. 경기북부(외)는 위 출하계획과 같은 칸이고, 확정이 비어 있으면 인천 출하 합계가 흐리게 보입니다.
+        왼쪽 주 표의 원료돈·요청·확정에 바로 입력합니다. 경기북부(외)는 위 출하계획과 같은 칸이고, 확정이 비어 있으면 출하계획 합계가 흐리게 보입니다.
         대비 = 확정 − 요청/원료돈. 누계는 이 달 1주부터 {r.n}주까지 합계입니다. 1팀 합계 = 음성(동복) + 음성(신) + 경기북부(외).
       </p>
       {img && <ReportImage title={`원료돈 보고용 표 · ${r.week.title}`} file={`원료돈_${r.week.title}.png`} make={() => drawReport(r)} tsv={asTsv(r)} onClose={() => setImg(false)} />}
