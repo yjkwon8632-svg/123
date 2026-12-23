@@ -402,3 +402,5 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .plan th.mstart, .plan td.mstart { border-left: 3px solid var(--ink); }
 .plan .month-row th.month { font-size: 14px; font-weight: 800; border-bottom: 3px solid var(--ink); }
 .plan .lotcol .th-filter { text-align: left; }
+/* 출하계획이 확정된 주 */
+.plan th.confwk { background: light-dark(#dbe9ff, #1d2f4d); color: light-dark(#0b4fae, #9cc3ff); }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { isConfPlan, plansWithConfirmed } from '../lib/confirmPlan';
 import { useStore } from '../lib/store';
 import { derive, lotLabel, n0, pct, survCls } from '../lib/calc';
 import { addDays, diffDays, md, today, weekStart, weekday, ymd } from '../lib/date';
@@ -6,15 +7,18 @@ import type { PlanEntry } from '../types';
 
 /** 출하계획: 입력 없이 자동 계산된 계획을 주별(월~금 출하)로, 이번 주부터 막탕까지 보여줌 */
 export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
-  const { lots, params } = useStore();
+  const { lots, params, weeks: shipWeeks } = useStore();
   const now = today();
   const truck = params.truckSize || 60;
 
-  const all = useMemo(
-    () => lots.map((l) => ({ l, x: derive(l, params, now) })).filter(({ x }) => x.active)
-      .sort((a, b) => a.x.firstShip.localeCompare(b.x.firstShip)),
-    [lots, params, now],
-  );
+  const all = useMemo(() => {
+    const base = lots.map((l) => ({ l, x: derive(l, params, now) })).filter(({ x }) => x.active)
+      .sort((a, b) => a.x.firstShip.localeCompare(b.x.firstShip));
+    // 출하계획이 확정된 주는 확정 두수로 바꿔 넣음
+    const plans = plansWithConfirmed(base.map((r) => r.l), new Map(base.map((r) => [r.l.id, r.x.plans])), new Map(base.map((r) => [r.l.id, r.x.stock])), shipWeeks, params, now);
+    return base.map(({ l, x }) => ({ l, x: { ...x, plans: plans.get(l.id) ?? x.plans } }));
+  }, [lots, params, now, shipWeeks]);
+  const confWeeks = new Set(Object.values(shipWeeks).filter((w) => w.done).map((w) => w.week));
   // 엑셀처럼 「농가 · 동」 머리글에서 농장을 골라 봄
   const [farm, setFarm] = useState('');
   const farms = useMemo(() => [...new Set(all.map(({ l }) => l.farm))].sort((a, b) => a.localeCompare(b, 'ko')), [all]);
@@ -36,14 +40,14 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
     return a;
   }, []);
   const ms = (w: string, i: number) => (i > 0 && w.slice(0, 7) !== weeks[i - 1].slice(0, 7) ? ' mstart' : '');
-  const last = (plans: PlanEntry[]) => plans.filter((p) => p.auto).reduce((m, p) => Math.max(m, p.slot || 0), 0);
+  const last = (plans: PlanEntry[]) => plans.filter((p) => p.auto && !isConfPlan(p)).reduce((m, p) => Math.max(m, p.slot || 0), 0);
   const cell = (key: string, plans: PlanEntry[], f: (d: string) => boolean, cls = '') => {
     const ps = pick(plans, f);
     const v = ps.reduce((s, p) => s + p.count, 0);
     return (
       <td key={key} className={`pcell ${cls} ${v ? 'has' : ''}`}
-        title={ps.map((p) => `출하 ${p.slot}주차 · ${md(p.date)}(${weekday(p.date)}) ${p.count}두 · 약 ${p.loads}차`).join('\n') || undefined}>
-        {v ? <><b>{n0(v)}</b><span>{ps.map((p) => (p.slot === last(plans) ? '막탕' : `${p.slot}주`)).join('·')}</span><span>{Math.max(1, Math.round(v / truck))}차</span></> : ''}
+        title={ps.map((p) => `${isConfPlan(p) ? '출하계획 확정' : `출하 ${p.slot}주차`} · ${md(p.date)}(${weekday(p.date)}) ${p.count}두 · 약 ${p.loads}차`).join('\n') || undefined}>
+        {v ? <><b>{n0(v)}</b><span>{[...new Set(ps.map((p) => (isConfPlan(p) ? '확정' : p.slot === last(plans) ? '막탕' : `${p.slot}주`)))].join('·')}</span><span>{Math.max(1, Math.round(v / truck))}차</span></> : ''}
       </td>
     );
   };
@@ -57,6 +61,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
           1주차는 재고의 {Math.round(params.firstRate * 100)}%({truck / 2}두 미만이면 한 주 미룸), 그다음 주부터 남은 두수를 {params.curve.join(':')}로 나누고,
           막탕은 {params.lastLoads}차({params.lastLoads * truck}두) 이내로 맞추며 두수는 10두 단위로 반올림합니다. 출하는 월~금만 잡고(주말이면 월요일로), 이번 주부터 마지막 막탕 주까지 주별로 한 화면에 보여줍니다(농가 칸에 마우스를 올리면 상세). 폐사·출하 실적을 넣으면 바로 다시 계산됩니다.
           칸 아래 작은 글씨는 출하 몇 주차인지와 상차 차수입니다.
+          <b>출하계획에서 주간 확정한 주</b>(파란 머리글)는 확정 두수를 농장별로 먼저 들어온 구간부터 넣고, 그다음 주부터 남은 재고로 다시 계산합니다.
         </p>
       </div>
       <div className="card p-0">
@@ -79,8 +84,8 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
               </tr>
               <tr>
                 {weeks.map((w, i) => (
-                  <th key={w} className={`${w === thisWeek ? 'today' : ''}${ms(w, i)}`} title={`${md(w)}(일) ~ ${md(addDays(w, 6))}(토) 주, 출하는 월~금`}>
-                    {md(w)}<br /><span className="font-normal">{w === thisWeek ? '이번주' : '주'}</span>
+                  <th key={w} className={`${w === thisWeek ? 'today' : ''}${ms(w, i)}${confWeeks.has(w) ? ' confwk' : ''}`} title={`${md(w)}(일) ~ ${md(addDays(w, 6))}(토) 주, 출하는 월~금`}>
+                    {md(w)}<br /><span className="font-normal">{confWeeks.has(w) ? '확정' : w === thisWeek ? '이번주' : '주'}</span>
                   </th>
                 ))}
               </tr>
