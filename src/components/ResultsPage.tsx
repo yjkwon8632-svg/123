@@ -47,7 +47,11 @@ export function ResultsPage() {
     for (const r of rows) { const f = r.farm.trim(); if (!f) continue; const v = m.get(f) ?? { n: 0, head: 0 }; v.n++; v.head += r.head || 0; m.set(f, v); }
     return [...m.entries()].sort((a, b) => b[1].head - a[1].head);
   }, [rows]);
-  const shown = useMemo(() => (farm ? rows.filter((r) => r.farm.trim() === farm) : rows), [rows, farm]);
+  const [q, setQ] = useState('');
+  const shown = useMemo(() => {
+    const k = q.trim();
+    return rows.filter((r) => (!farm || r.farm.trim() === farm) && (!k || r.farm.includes(k)));
+  }, [rows, farm, q]);
 
   useEffect(() => {
     let live = true;
@@ -108,12 +112,18 @@ export function ResultsPage() {
 
       <div className="confirm-grid">
         <div className="flex min-w-0 flex-col gap-2">
-        <div className="seg self-start" role="tablist" aria-label="보기">
-          <button role="tab" aria-selected={mode === 'day'} className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>일자별</button>
-          <button role="tab" aria-selected={mode === 'week'} className={mode === 'week' ? 'on' : ''} onClick={() => setMode('week')}>주차별</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="seg" role="tablist" aria-label="보기">
+            <button role="tab" aria-selected={mode === 'day'} className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>일자별</button>
+            <button role="tab" aria-selected={mode === 'week'} className={mode === 'week' ? 'on' : ''} onClick={() => setMode('week')}>주차별</button>
+          </div>
+          <label className="farm-search">
+            <span aria-hidden>🔍</span>
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="농장 검색" aria-label="농장 검색" list="res-farms" />
+          </label>
         </div>
-        {mode === 'week' ? <WeekTable ym={ym} rows={rows} /> : (
-        <Card title={`${month}월 일자별${farm ? ` · ${farm}` : ''}`}>
+        {mode === 'week' ? <WeekTable ym={ym} rows={shown} /> : (
+        <Card title={`${month}월 일자별${farm ? ` · ${farm}` : q.trim() ? ` · '${q.trim()}' 검색` : ''}`}>
           <table className="tbl fit wplan results">
             <thead>
               <tr><th className="w-day">날짜</th><th>
@@ -144,7 +154,7 @@ export function ResultsPage() {
             </tbody>
             {shown.length > 0 && (
               <tfoot>
-                <tr><td colSpan={2}>{farm ? `${farm} 합계` : '합계'} ({shown.length}차)</td><td className="num">{n0(stot.head)}</td><td className="num">{n0(stot.weight)}</td><td className="num">{stot.head ? n1(stot.weight / stot.head) : ''}</td><td colSpan={4} /></tr>
+                <tr><td colSpan={2}>{farm ? `${farm} 합계` : q.trim() ? '검색 합계' : '합계'} ({shown.length}차)</td><td className="num">{n0(stot.head)}</td><td className="num">{n0(stot.weight)}</td><td className="num">{stot.head ? n1(stot.weight / stot.head) : ''}</td><td colSpan={4} /></tr>
               </tfoot>
             )}
           </table>
