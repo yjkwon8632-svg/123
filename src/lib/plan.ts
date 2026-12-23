@@ -20,7 +20,8 @@ export function autoPlan(lot: LotRec, d: { stock: number; expected: number; firs
   const half = truck / 2;
   const slots = curve.length + 1; // 기본 6주
 
-  const shipped = lot.ships.filter((s) => s.count > 0 && s.date).map((s) => s.date).sort();
+  // 첫출하 예상보다 4주 넘게 이른 출하(다른 구간에서 옮겨온 1~2두 등)는 출하 시작으로 보지 않음
+  const shipped = lot.ships.filter((s) => s.count > 0 && s.date && s.date >= addDays(d.firstShip, -28)).map((s) => s.date).sort();
   const amt = new Map<number, number>(); // 출하 주차 → 두수
   let anchor: string; // 출하 1주차 날짜
 
