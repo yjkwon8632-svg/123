@@ -149,7 +149,7 @@ export function ConfirmPage() {
                         <td className="cell"><CommitInput type="number" value={r.plan ?? ''} onCommit={(v) => setMove(r.id, { plan: num(v) })} aria-label="두수" disabled={locked} /></td>
                         <td className="cell"><CommitInput value={r.farm} list="farm-list" onCommit={(v) => setMove(r.id, { farm: v.trim() })} aria-label="비육농장" disabled={locked} /></td>
                         <td className="cell"><CommitInput value={r.barn} onCommit={(v) => setMove(r.id, { barn: v.trim() })} aria-label="동" disabled={locked} /></td>
-                        <td className="cell"><CommitInput value={r.note} onCommit={(v) => setMove(r.id, { note: v })} aria-label="참고" disabled={locked} /></td>
+                        <td className={`cell${r.note.includes('취소') ? ' note-cancel' : ''}`}><CommitInput value={r.note} onCommit={(v) => setMove(r.id, { note: v })} aria-label="참고" disabled={locked} /></td>
                         <td>{!locked && <ConfirmButton className="btn-xs" armedLabel="삭제?" onConfirm={() => delMove(r.id)}>×</ConfirmButton>}</td>
                       </tr>
                     ))}
@@ -172,7 +172,7 @@ export function ConfirmPage() {
                       <td className="cell"><CommitInput type="number" value={r.plan ?? ''} onCommit={(v) => setMove(r.id, { plan: num(v) })} aria-label="두수" disabled={locked} /></td>
                       <td className="cell"><CommitInput value={r.farm} list="farm-list" onCommit={(v) => setMove(r.id, { farm: v.trim() })} aria-label="비육농장" disabled={locked} /></td>
                       <td className="cell"><CommitInput value={r.barn} onCommit={(v) => setMove(r.id, { barn: v.trim() })} aria-label="동" disabled={locked} /></td>
-                      <td className="cell"><CommitInput value={r.note} onCommit={(v) => setMove(r.id, { note: v })} aria-label="참고" disabled={locked} /></td>
+                      <td className={`cell${r.note.includes('취소') ? ' note-cancel' : ''}`}><CommitInput value={r.note} onCommit={(v) => setMove(r.id, { note: v })} aria-label="참고" disabled={locked} /></td>
                       <td>
                         {!locked && (
                           <select className="undated-pick" aria-label="날짜 정하기" value="" onChange={(e) => e.target.value && setMove(r.id, { date: e.target.value })}>

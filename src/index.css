@@ -422,3 +422,4 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .rawplan th .samewk { font-size: 10px; font-weight: 700; color: light-dark(#6d28d9, #c4b5fd); white-space: nowrap; }
 .wplan tbody.undated td.undated-day { font-weight: 700; color: light-dark(#b45309, #fbbf24); font-size: 12.5px; white-space: nowrap; }
 .wplan .undated-pick { font-size: 12px; padding: 1px 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
+.wplan td.note-cancel input { color: #dc2626; font-weight: 700; }

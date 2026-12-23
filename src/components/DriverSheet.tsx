@@ -167,7 +167,7 @@ function draw(wk: ShipWeek, truck: number, view: SheetView = 'all'): HTMLCanvasE
     })),
   );
   if (view !== 'ship') table(RX, moveCols, '분          양', '분양계', (d) =>
-    moves(d).map((r) => ({ v: [r.source, r.plan != null ? String(r.plan) : '', r.farm, r.barn, r.note] })),
+    moves(d).map((r) => ({ v: [r.source, r.plan != null ? String(r.plan) : '', r.farm, r.barn, r.note], red: [false, false, false, false, r.note.includes('취소')] })),
   );
   return c;
 }
