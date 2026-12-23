@@ -115,7 +115,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
                   <th key={c.key} className={`${c.sun === thisWeek ? 'today' : ''}${ms(c, i)}${confWeeks.has(c.sun) ? ' confwk' : ''}${c.split ? ` splitwk ${c.from === c.sun ? 'split1' : 'split2'}` : ''}`}
                     title={`${md(c.sun)}(일) ~ ${md(addDays(c.sun, 6))}(토) 주${c.split ? ` 중 ${md(c.from)}~${md(addDays(c.to, -1))} (${Number(c.ym.slice(5))}월분)` : ''}, 출하는 월~금`}>
                     {md(c.from)}<br /><span className="font-normal">{confWeeks.has(c.sun) ? '확정' : c.sun === thisWeek ? '이번주' : '주'}</span>
-                    <span className="bizd">({bizDays(c.from, c.to)}일)</span>
+                    {bizDays(c.from, c.to) !== 5 && <span className="bizd">({bizDays(c.from, c.to)}일)</span>}
                     {c.split ? <span className="samewk">같은 주</span> : null}
                   </th>
                 ))}

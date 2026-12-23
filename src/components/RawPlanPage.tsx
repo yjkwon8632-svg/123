@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { n0 } from '../lib/calc';
-import { md, today } from '../lib/date';
+import { addDays, md, today } from '../lib/date';
 import { addMonths } from '../lib/week';
 import { calcRaw, planMonths } from '../lib/rawplan';
 import { Card, CommitInput } from './ui';
@@ -47,6 +47,8 @@ export function RawPlanPage() {
   if (!loaded) return <p className="py-20 text-center text-[var(--muted)]">데이터를 불러오는 중…</p>;
 
   const sumCalc = (f: (farm: string) => number) => farms.reduce((s, x) => s + f(x), 0);
+  // 달에 걸친 주(평일이 두 달에 걸침): 두 달 모두에 나오므로 「같은 주」 표시
+  const sw = (sun: string) => (new Set([1, 2, 3, 4, 5].map((i) => addDays(sun, i).slice(0, 7))).size > 1 ? ' rp-split' : '');
   const thisSun = (() => { const d = new Date(now + 'T00:00:00'); d.setDate(d.getDate() - d.getDay()); return d.toISOString().slice(0, 10); })();
 
   const Cell = ({ c, m }: { c: number; m: number | null }) => {
@@ -103,8 +105,9 @@ export function RawPlanPage() {
                 {months.map((m) => (
                   <Fragment key={m.ym}>
                     {m.cols.map((c) => (
-                      <th key={c.key} className={c.sun === thisSun ? 'rp-now' : c.sun < thisSun ? 'rp-past' : ''}>
+                      <th key={c.key} className={`${c.sun === thisSun ? 'rp-now' : c.sun < thisSun ? 'rp-past' : ''}${sw(c.sun)}`}>
                         {c.n}주{c.days !== 5 ? `(${c.days}일)` : ''}
+                        {sw(c.sun) && <div className="samewk">같은 주</div>}
                         <div className="rp-date">{md(c.sun < `${m.ym}-01` ? `${m.ym}-01` : c.sun)}</div>
                       </th>
                     ))}
@@ -125,7 +128,7 @@ export function RawPlanPage() {
                     return (
                       <Fragment key={m.ym}>
                         {m.cols.map((c, i) => (
-                          <td key={c.key} className={`num ${c.sun < thisSun ? 'rp-past' : ''} ${mode === 'mine' ? 'cell' : ''}`}>
+                          <td key={c.key} className={`num ${c.sun < thisSun ? 'rp-past' : ''} ${mode === 'mine' ? 'cell' : ''}${sw(c.sun)}`}>
                             {mode === 'mine'
                               ? <CommitInput type="number" value={ms[i] ?? ''} placeholder={cv(f, c.key) ? String(cv(f, c.key)) : ''} onCommit={(v) => setRawCell(m.ym, f, c.sun, num(v)).catch(() => {})} aria-label={`${f} ${m.month}월 ${c.n}주`} />
                               : <Cell c={cv(f, c.key)} m={ms[i]} />}
@@ -151,7 +154,7 @@ export function RawPlanPage() {
                   const tm = all.some((x) => x.m != null) ? all.reduce((s, x) => s + (x.m ?? 0), 0) : null;
                   return (
                     <Fragment key={m.ym}>
-                      {all.map((x, i) => <td key={m.cols[i].key} className="num"><Cell c={x.c} m={x.m} /></td>)}
+                      {all.map((x, i) => <td key={m.cols[i].key} className={`num${sw(m.cols[i].sun)}`}><Cell c={x.c} m={x.m} /></td>)}
                       <td className="num rp-tot"><Cell c={all.reduce((s, x) => s + x.c, 0)} m={tm} /></td>
                     </Fragment>
                   );
