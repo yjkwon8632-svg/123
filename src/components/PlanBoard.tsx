@@ -35,6 +35,8 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
   // 출하일(월~금, 공휴일 제외)이 하루도 없는 쪽은 칸을 만들지 않음 (예: 1/31(일)만 1월이면 2/1 칸 하나)
   type Col = { key: string; sun: string; from: string; to: string; ym: string; split: boolean };
   const hasWeekday = (a: string, b: string) => { for (let d = a; d < b; d = addDays(d, 1)) { const k = new Date(`${d}T00:00:00Z`).getUTCDay(); if (k >= 1 && k <= 5 && !isHoliday(d)) return true; } return false; };
+  // 영업일: 월~금 중 공휴일 뺀 날 수
+  const bizDays = (a: string, b: string) => { let n = 0; for (let d = a; d < b; d = addDays(d, 1)) { const k = new Date(`${d}T00:00:00Z`).getUTCDay(); if (k >= 1 && k <= 5 && !isHoliday(d)) n++; } return n; };
   const hasPlan = (a: string, b: string) => all.some(({ x }) => x.plans.some((p) => p.auto && p.date >= a && p.date < b));
   const cols: Col[] = weeks.flatMap((w) => {
     const end = addDays(w, 7);
@@ -113,6 +115,7 @@ export function PlanBoard({ openLot }: { openLot: (id: string) => void }) {
                   <th key={c.key} className={`${c.sun === thisWeek ? 'today' : ''}${ms(c, i)}${confWeeks.has(c.sun) ? ' confwk' : ''}${c.split ? ` splitwk ${c.from === c.sun ? 'split1' : 'split2'}` : ''}`}
                     title={`${md(c.sun)}(일) ~ ${md(addDays(c.sun, 6))}(토) 주${c.split ? ` 중 ${md(c.from)}~${md(addDays(c.to, -1))} (${Number(c.ym.slice(5))}월분)` : ''}, 출하는 월~금`}>
                     {md(c.from)}<br /><span className="font-normal">{confWeeks.has(c.sun) ? '확정' : c.sun === thisWeek ? '이번주' : '주'}</span>
+                    <span className="bizd">({bizDays(c.from, c.to)}일)</span>
                     {c.split ? <span className="samewk">같은 주</span> : null}
                   </th>
                 ))}
