@@ -34,7 +34,7 @@ function useDays(wk: ShipWeek) {
 const VEN_BG: Record<string, string> = { 농가축산: '#e2efda', 비앤피: '#fce4c4', 에이스푸드림: '#ddebf7', 이레팜: '#f8d7cf' };
 
 /** 엑셀 「주간물류계획표」 모양 이미지: 왼쪽 출하 · 오른쪽 분양, 요일마다 줄 + 합계 줄 (글씨 크게) */
-function draw(wk: ShipWeek, truck: number, view: SheetView = 'all'): HTMLCanvasElement {
+function draw(wk: ShipWeek, truck: number, view: SheetView = 'all', ven = ''): HTMLCanvasElement {
   const S = 2; // 선명하게 2배로 그림
   const LW = 462; // 출하 표 폭
   const GAP = 8;
@@ -91,13 +91,13 @@ function draw(wk: ShipWeek, truck: number, view: SheetView = 'all'): HTMLCanvasE
 
   // 제목
   box(0, 0, W0, TITLE, 1.5);
-  text(view === 'move' ? '※  분 양 계 획 표  ※' : view === 'ship' ? '※  출 하 계 획 표  ※' : '※  주 간 물 류 계 획 표  ※', 0, 0, W0, TITLE, { size: 32, weight: 800 });
+  text(ven ? `※  출 하 계 획 표 (${ven})  ※` : view === 'move' ? '※  분 양 계 획 표  ※' : view === 'ship' ? '※  출 하 계 획 표  ※' : '※  주 간 물 류 계 획 표  ※', 0, 0, W0, TITLE, { size: ven ? 28 : 32, weight: 800 });
   // 날짜 · 업체 색 안내
   const sat = addDays(wk.week, 6);
   if (view !== 'move') text(`${wk.week} ~ ${sat}`, 0, TITLE, 230, SUB, { size: 14, weight: 700, color: '#333', align: 'left' });
   if (view !== 'ship') text(`${wk.week} ~ ${sat}`, RX, TITLE, 230, SUB, { size: 14, weight: 700, color: '#333', align: 'left' });
   // 이번 주에 쓰인 업체만 색 안내 (기본 3곳 + 이레팜 등)
-  const vens = [...new Set(['농가축산', '비앤피', '에이스푸드림', ...wk.rows.map((r) => r.vendor)])].filter((v) => VEN_BG[v]);
+  const vens = ven ? (VEN_BG[ven] ? [ven] : []) : [...new Set(['농가축산', '비앤피', '에이스푸드림', ...wk.rows.map((r) => r.vendor)])].filter((v) => VEN_BG[v]);
   const lw = vens.length > 3 ? 62 : 92;
   if (view !== 'move') vens.forEach((v, k) => {
     const lx = LW - vens.length * lw + k * lw;
@@ -172,9 +172,9 @@ function draw(wk: ShipWeek, truck: number, view: SheetView = 'all'): HTMLCanvasE
   return c;
 }
 
-function asText(days: Day[], label: string) {
+function asText(days: Day[], label: string, ven = '') {
   const total = days.reduce((s, d) => s + d.sum, 0);
-  const lines = [`[경기북부 출하] ${label} (출하처 인천)`, ''];
+  const lines = [ven ? `[경기북부 출하] ${label} · ${ven}` : `[경기북부 출하] ${label} (출하처 인천)`, ''];
   for (const day of days) {
     lines.push(`■ ${DAYS[day.i]} ${md(day.d)} — ${day.sum}두`);
     for (const r of day.rows) {
@@ -221,9 +221,14 @@ async function copyText(t: string) {
 /** 기사님용: 운전 중에도 한눈에 보이는 큰 글씨 출하표 (이미지 · 글) */
 export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: string; onClose: () => void }) {
   const { notify, params } = useStore();
-  const days = useDays(wk);
-  const hasMoves = wk.moves.some((m) => m.source || m.farm || m.plan);
-  const [view, setView] = useState<SheetView>(() => (days.length ? 'all' : 'move'));
+  // 업체별: 그 업체 출하만 (분양 없음)
+  const vendors = useMemo(() => [...new Set(wk.rows.filter((r) => r.farm || r.plan).map((r) => r.vendor).filter(Boolean))], [wk]);
+  const [ven, setVen] = useState('');
+  const wkV = useMemo(() => (ven ? { ...wk, rows: wk.rows.filter((r) => r.vendor === ven), moves: [] } : wk), [wk, ven]);
+  const days = useDays(wkV);
+  const hasMoves = wkV.moves.some((m) => m.source || m.farm || m.plan);
+  const [view0, setView] = useState<SheetView>(() => (wk.rows.some((r) => r.farm || r.plan) ? 'all' : 'move'));
+  const view: SheetView = ven ? 'ship' : view0;
   const empty = view === 'move' ? !hasMoves : view === 'ship' ? !days.length : !days.length && !hasMoves;
   const [url, setUrl] = useState('');
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -235,12 +240,12 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
       try { await Promise.race([document.fonts.load(`700 60px ${FONT}`, '경기북부두'), new Promise((r) => setTimeout(r, 1500))]); } catch { /* 기본 글꼴 */ }
       if (!live) return;
       if (empty) { setCanvas(null); setUrl(''); return; }
-      const c = draw(wk, params.truckSize || 60, view);
+      const c = draw(wkV, params.truckSize || 60, view, ven);
       setCanvas(c);
       setUrl(c.toDataURL('image/png'));
     })();
     return () => { live = false; };
-  }, [days, wk, params.truckSize, view, empty]);
+  }, [days, wkV, params.truckSize, view, empty, ven]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -270,9 +275,9 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
       notify('이 화면에서는 이미지 복사가 막혀 있습니다. 이미지를 길게 누르거나 오른쪽 클릭해서 저장·복사하세요.', 'err');
     }
   };
-  const txt = () => view === 'move' ? movesText(wk, label) : view === 'ship' || !hasMoves ? asText(days, label) : `${days.length ? asText(days, label) : ''}${days.length ? '\n\n' : ''}${movesText(wk, label)}`;
+  const txt = () => view === 'move' ? movesText(wkV, label) : view === 'ship' || !hasMoves ? asText(days, label, ven) : `${days.length ? asText(days, label) : ''}${days.length ? '\n\n' : ''}${movesText(wkV, label)}`;
   const copy = async () => notify((await copyText(txt())) ? '글을 복사했습니다. 카톡에 붙여넣기 하세요.' : '복사하지 못했습니다.');
-  const file = `경기북부${view === 'move' ? '분양' : view === 'ship' ? '출하' : '물류'}_${md(weekLabelDay(wk.week)).replace('/', '-')}주.png`;
+  const file = `경기북부${view === 'move' ? '분양' : view === 'ship' ? '출하' : '물류'}${ven ? `_${ven}` : ''}_${md(weekLabelDay(wk.week)).replace('/', '-')}주.png`;
 
   return (
     <div className="sheet-back" onClick={onClose} role="dialog" aria-modal="true" aria-label="기사님용 출하표">
@@ -281,9 +286,16 @@ export function DriverSheet({ wk, label, onClose }: { wk: ShipWeek; label: strin
           <b>기사님용 출하표</b>
           <div className="seg mr-auto" role="group" aria-label="보낼 내용">
             {([['all', '출하+분양'], ['ship', '출하만'], ['move', '분양만']] as const).map(([k, t]) => (
-              <button key={k} type="button" className={view === k ? 'on' : ''} onClick={() => setView(k)}>{t}</button>
+              <button key={k} type="button" className={!ven && view === k ? 'on' : ''} onClick={() => { setVen(''); setView(k); }}>{t}</button>
             ))}
           </div>
+          {vendors.length > 1 && (
+            <div className="seg" role="group" aria-label="업체별">
+              {vendors.map((v) => (
+                <button key={v} type="button" className={ven === v ? 'on' : ''} onClick={() => setVen(ven === v ? '' : v)}>{v}</button>
+              ))}
+            </div>
+          )}
           <button className="btn btn-dark btn-sm" onClick={save} disabled={!canvas}>이미지 저장</button>
           <button className="btn btn-line btn-sm" onClick={copyImage} disabled={!canvas}>이미지 복사</button>
           <button className="btn btn-line btn-sm" onClick={copy} disabled={empty}>글로 복사</button>
