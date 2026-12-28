@@ -299,6 +299,11 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .rawrep th.rr-title.cum { background: light-dark(#f4b084, #4a2e18); }
 .rawrep td.rr-label { font-weight: 500; text-align: center; }
 .rawrep.rr-center th, .rawrep.rr-center td, .rawrep.rr-center td.num, .rawrep.rr-center input { text-align: center !important; }
+/* 새 양식: 6칸 모두 같은 너비 */
+.tbl.fit.rawrep.rr-center { table-layout: fixed; width: 100%; }
+.rawrep.rr-center th, .rawrep.rr-center td { padding-left: 2px !important; padding-right: 2px !important; }
+.rawrep.rr-center th.rr-title, .monthgrid .rawrep.rr-center th.rr-title { width: auto; }
+.rawrep.rr-center td.cell input { width: 100%; }
 .rawrep tr.rr-sum td { background: light-dark(#ffff00, #4a4a10) !important; font-weight: 700; }
 .rawrep tr.rr-team td { background: light-dark(#fce4d6, #3e2a20) !important; font-weight: 700; }
 .rawrep td.num { text-align: right; padding-right: 10px; font-variant-numeric: tabular-nums; }

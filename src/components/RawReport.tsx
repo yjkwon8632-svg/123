@@ -52,12 +52,13 @@ const wkTitle = (ym: string, sun: string) => {
   const d = daysOf(ym, sun);
   return d === 5 ? `${n}주` : `${n}주(${d})`;
 };
-/** 누계 표: list 주들 중 요청·확정이 들어간 주만 더함. 새 양식은 제목에 그 주들 영업일 합계 */
+/** 누계 표: list 주들 중 요청·확정이 들어간 주만 더함. 새 양식은 제목에 그 달 영업일 합계 */
 function cumBlock(weeks: Record<string, ShipWeek>, ym: string, list: string[]): Block {
   const month = Number(ym.slice(5));
   const used = new Set<string>();
   const ls = lines((k) => list.map((s) => { const v = pickIn(weeks[s], ym, s, k); if (entered(v)) used.add(s); return entered(v) ? v : BLANK; }).reduce(addT, BLANK), ym);
-  const days = [...used].reduce((t, s) => t + daysOf(ym, s), 0);
+  // 괄호 = 그 달 전체 영업일 합계 (1월 = 20)
+  const days = reportWeeks(ym).reduce((t, s) => t + daysOf(ym, s), 0);
   return { title: isNew(ym) ? `${month}월 누계(${days})` : `${month}월누계`, lines: ls };
 }
 
@@ -172,6 +173,7 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
 function ReportTable({ block, tone, edit, center }: { block: Block; tone: 'wk' | 'cum'; edit?: (l: Line, k: keyof TeamNums) => React.ReactNode; center?: boolean }) {
   return (
     <table className={`tbl fit rawrep${center ? ' rr-center' : ''}`}>
+      {center && <colgroup>{Array.from({ length: 6 }, (_, i) => <col key={i} style={{ width: `${100 / 6}%` }} />)}</colgroup>}
       <thead>
         <tr><th className={`rr-title ${tone}`}>{block.title}</th>{HEADS.map((h) => <th key={h}>{h}</th>)}</tr>
       </thead>
@@ -211,8 +213,9 @@ const CUM_FILL = '#f4b084';
 /** 보고 표 여러 개를 한 줄에 perRow 개씩 그림 */
 function drawBlocks(items: { b: Block; fill: string }[], perRow: number, center = false) {
   const S = 2;
-  const LBL = 150;
-  const CW = 96;
+  // 새 양식(center): 6칸 같은 너비
+  const LBL = center ? 110 : 150;
+  const CW = center ? 110 : 96;
   const TW = LBL + CW * 5;
   const GAP = 16;
   const ROW = 40;
