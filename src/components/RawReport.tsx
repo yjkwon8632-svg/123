@@ -37,13 +37,18 @@ const pick = (w: ShipWeek | undefined, key: string): TeamNums =>
 const addN = (a: number | null, b: number | null) => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
 const addT = (a: TeamNums, b: TeamNums): TeamNums => ({ raw: addN(a.raw, b.raw), req: addN(a.req, b.req), conf: addN(a.conf, b.conf) });
 
+/** 2027년 1월부터 새 양식: 외부(경기북부 외) 한 줄만 보고 */
+const NEW_FROM = '2027-01';
+const isNew = (ym: string) => ym >= NEW_FROM;
+const NEW_LAYOUT: typeof LAYOUT = [{ base: 'gn' }];
+
 type Line = { key: string; label: string; v: TeamNums; kind: 'base' | 'sum' | 'team' };
 type Block = { title: string; lines: Line[] };
 
-function lines(get: (key: string) => TeamNums): Line[] {
-  return LAYOUT.map((l) =>
+function lines(get: (key: string) => TeamNums, ym: string): Line[] {
+  return (isNew(ym) ? NEW_LAYOUT : LAYOUT).map((l) =>
     'base' in l
-      ? { key: l.base, label: BASE.find((b) => b.key === l.base)!.label, v: get(l.base), kind: 'base' as const }
+      ? { key: l.base, label: isNew(ym) && l.base === 'gn' ? '외부' : BASE.find((b) => b.key === l.base)!.label, v: get(l.base), kind: 'base' as const }
       : { key: l.sum, label: l.label, v: l.of.map(get).reduce(addT, BLANK), kind: l.team ? ('team' as const) : ('sum' as const) },
   );
 }
@@ -52,8 +57,9 @@ function useReport(weeks: Record<string, ShipWeek>, sun: string) {
   return useMemo(() => {
     const { ym, month, n } = weekName(sun);
     const upto = monthWeeks(ym).filter((s) => s <= sun);
-    const week: Block = { title: `${month}월${n}주`, lines: lines((k) => pick(weeks[sun], k)) };
-    const cum: Block = { title: `${month}월누계`, lines: lines((k) => upto.map((s) => pick(weeks[s], k)).reduce(addT, BLANK)) };
+    const nw = isNew(ym);
+    const week: Block = { title: nw ? `${n}주` : `${month}월${n}주`, lines: lines((k) => pick(weeks[sun], k), ym) };
+    const cum: Block = { title: nw ? `${month}월 누계` : `${month}월누계`, lines: lines((k) => upto.map((s) => pick(weeks[s], k)).reduce(addT, BLANK), ym) };
     return { month, n, week, cum };
   }, [weeks, sun]);
 }
@@ -119,7 +125,7 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
       </div>
       <p className="mt-2 text-[12px] text-[var(--muted)]">
         왼쪽 주 표의 원료돈·요청·확정에 바로 입력합니다. 경기북부(외)는 위 출하계획과 같은 칸이고, 확정이 비어 있으면 출하계획 합계가 흐리게 보입니다.
-        대비 = 확정 − 요청/원료돈. 누계는 이 달 1주부터 {r.n}주까지 합계입니다. 1팀 합계 = 음성(동복) + 음성(신) + 경기북부(외).
+        대비 = 확정 − 요청/원료돈. 누계는 이 달 1주부터 {r.n}주까지 합계입니다. {isNew(weekName(sun).ym) ? '2027년 1월부터는 새 양식으로 외부(경기북부 외) 한 줄만 보고합니다.' : '1팀 합계 = 음성(동복) + 음성(신) + 경기북부(외).'}
       </p>
       {img && <ReportImage title={`원료돈 보고용 표 · ${r.week.title}`} file={`원료돈_${r.week.title}.png`} make={() => drawReport(r)} tsv={asTsv(r)} onClose={() => setImg(false)} />}
       {plan && <MonthPlan ym={weekName(sun).ym} cur={sun} onPick={(s) => { setSun(s); setPlan(false); }} onClose={() => setPlan(false)} />}
@@ -300,9 +306,10 @@ function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPi
   }, [onClose, img]);
   const month = Number(ym.slice(5));
   const ws = monthWeeks(ym);
-  const blocks = ws.map((s) => ({ s, b: { title: `${month}월${weekName(s).n}주`, lines: lines((k) => pick(weeks[s], k)) } as Block }));
+  const nw = isNew(ym);
+  const blocks = ws.map((s) => ({ s, b: { title: nw ? `${weekName(s).n}주` : `${month}월${weekName(s).n}주`, lines: lines((k) => pick(weeks[s], k), ym) } as Block }));
   // 누계는 지금 보는 주까지 (앞으로의 주 원료돈이 대비에 섞이지 않게)
-  const cum: Block = { title: `${month}월누계`, lines: lines((k) => ws.filter((s) => s <= cur).map((s) => pick(weeks[s], k)).reduce(addT, BLANK)) };
+  const cum: Block = { title: nw ? `${month}월 누계` : `${month}월누계`, lines: lines((k) => ws.filter((s) => s <= cur).map((s) => pick(weeks[s], k)).reduce(addT, BLANK), ym) };
   return (
     <div className="sheet-back" onClick={onClose} role="dialog" aria-modal="true" aria-label={`${month}월 원료돈 계획`}>
       <div className="sheet sheet-wide" onClick={(e) => e.stopPropagation()}>
@@ -323,7 +330,7 @@ function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPi
           <ReportImage
             title={`${month}월 원료돈 계획 · 1팀`}
             file={`원료돈_${month}월_계획.png`}
-            make={() => drawBlocks([...blocks.map(({ b }) => ({ b, fill: WK_FILL })), { b: cum, fill: CUM_FILL }], 3)}
+            make={() => drawBlocks([...blocks.map(({ b }) => ({ b, fill: WK_FILL })), { b: cum, fill: CUM_FILL }], nw ? blocks.length + 1 : 3)}
             tsv={blocksTsv([...blocks.map(({ b }) => b), cum])}
             onClose={() => setImg(false)}
           />
