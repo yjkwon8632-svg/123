@@ -43,6 +43,23 @@ const pickIn = (w: ShipWeek | undefined, ym: string, sun: string, key: string): 
 /** 보고하는 달의 주 목록: 새 양식은 1일이 든 주부터(영업일 0 주 포함), 예전 양식은 그 달 이름의 주 */
 const reportWeeks = (ym: string) => (isNew(ym) ? planWeeks(ym).map((w) => w.sun) : monthWeeks(ym));
 const weekNo = (ym: string, sun: string) => reportWeeks(ym).indexOf(sun) + 1;
+/** 누계에는 요청·확정이 둘 다 들어간 주만 넣음 */
+const entered = (v: TeamNums) => v.req != null && v.conf != null;
+/** 주 제목: 새 양식은 「2주」, 영업일이 5일이 아니면 「1주(0)」 */
+const wkTitle = (ym: string, sun: string) => {
+  const n = weekNo(ym, sun);
+  if (!isNew(ym)) return `${Number(ym.slice(5))}월${n}주`;
+  const d = daysOf(ym, sun);
+  return d === 5 ? `${n}주` : `${n}주(${d})`;
+};
+/** 누계 표: list 주들 중 요청·확정이 들어간 주만 더함. 새 양식은 제목에 그 주들 영업일 합계 */
+function cumBlock(weeks: Record<string, ShipWeek>, ym: string, list: string[]): Block {
+  const month = Number(ym.slice(5));
+  const used = new Set<string>();
+  const ls = lines((k) => list.map((s) => { const v = pickIn(weeks[s], ym, s, k); if (entered(v)) used.add(s); return entered(v) ? v : BLANK; }).reduce(addT, BLANK), ym);
+  const days = [...used].reduce((t, s) => t + daysOf(ym, s), 0);
+  return { title: isNew(ym) ? `${month}월 누계(${days})` : `${month}월누계`, lines: ls };
+}
 
 const addN = (a: number | null, b: number | null) => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
 const addT = (a: TeamNums, b: TeamNums): TeamNums => ({ raw: addN(a.raw, b.raw), req: addN(a.req, b.req), conf: addN(a.conf, b.conf) });
@@ -68,9 +85,8 @@ function useReport(weeks: Record<string, ShipWeek>, ym: string, sun: string) {
     const month = Number(ym.slice(5));
     const n = weekNo(ym, sun);
     const upto = reportWeeks(ym).filter((s) => s <= sun);
-    const nw = isNew(ym);
-    const week: Block = { title: nw ? `${n}주` : `${month}월${n}주`, lines: lines((k) => pickIn(weeks[sun], ym, sun, k), ym) };
-    const cum: Block = { title: nw ? `${month}월 누계` : `${month}월누계`, lines: lines((k) => upto.map((s) => pickIn(weeks[s], ym, s, k)).reduce(addT, BLANK), ym) };
+    const week: Block = { title: wkTitle(ym, sun), lines: lines((k) => pickIn(weeks[sun], ym, sun, k), ym) };
+    const cum = cumBlock(weeks, ym, upto);
     return { month, n, week, cum };
   }, [weeks, ym, sun]);
 }
@@ -128,34 +144,34 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
       <div className="rr-weeks" role="tablist" aria-label="보고 주차">
         {mw.map((s) => (
           <button key={s} role="tab" aria-selected={s === sun} className={`btn btn-sm ${s === sun ? 'btn-dark' : 'btn-line'}`} onClick={() => setSun(s)}>
-            {weekNo(ym, s)}주
+            {isNew(ym) ? wkTitle(ym, s) : `${weekNo(ym, s)}주`}
           </button>
         ))}
       </div>
       <div className="rawrep-grid">
-        <ReportTable block={r.week} tone="wk"
+        <ReportTable block={r.week} tone="wk" center={isNew(ym)}
           edit={(l, k) => {
             if (l.kind !== 'base' || zeroWk) return null;
             const ph = !splitWk && l.key === 'gn' && k === 'conf' && shipSum(wk) ? String(shipSum(wk)) : '';
             return <CommitInput type="number" value={l.v[k] ?? ''} placeholder={ph} onCommit={(x) => save(l.key, k, x)} aria-label={`${l.label} ${k}`} />;
           }} />
-        <ReportTable block={r.cum} tone="cum" />
+        <ReportTable block={r.cum} tone="cum" center={isNew(ym)} />
       </div>
       <p className="mt-2 text-[12px] text-[var(--muted)]">
         왼쪽 주 표의 원료돈·요청·확정에 바로 입력합니다. 경기북부(외)는 위 출하계획과 같은 칸이고, 확정이 비어 있으면 출하계획 합계가 흐리게 보입니다.
-        대비 = 확정 − 요청/원료돈. 누계는 이 달 1주부터 {r.n}주까지 합계입니다. {isNew(ym) ? '2027년 1월부터는 새 양식으로 외부(경기북부 외) 한 줄만 보고합니다. 1주는 1일이 든 주이고, 영업일이 0인 주는 0입니다.' : '1팀 합계 = 음성(동복) + 음성(신) + 경기북부(외).'}
+        대비 = 확정 − 요청/원료돈. 누계는 이 달 1주부터 {r.n}주까지 중 요청·확정이 모두 들어간 주만 더합니다. {isNew(ym) ? '2027년 1월부터는 새 양식으로 외부(경기북부 외) 한 줄만 보고합니다. 1주는 1일이 든 주이고, 영업일이 0인 주는 0입니다.' : '1팀 합계 = 음성(동복) + 음성(신) + 경기북부(외).'}
         {zeroWk && <b> 이 주는 {r.month}월 영업일이 0이라 0으로 고정됩니다.</b>}
         {splitWk && !zeroWk && <b> 이 주는 앞뒤 달에 걸친 주라, 여기 넣는 숫자는 {r.month}월 몫으로 따로 저장됩니다.</b>}
       </p>
-      {img && <ReportImage title={`원료돈 보고용 표 · ${r.week.title}`} file={`원료돈_${r.week.title}.png`} make={() => drawReport(r)} tsv={asTsv(r)} onClose={() => setImg(false)} />}
+      {img && <ReportImage title={`원료돈 보고용 표 · ${r.week.title}`} file={`원료돈_${r.week.title}.png`} make={() => drawReport(r, isNew(ym))} tsv={asTsv(r)} onClose={() => setImg(false)} />}
       {plan && <MonthPlan ym={ym} cur={sun} onPick={(s) => { setSun(s); setPlan(false); }} onClose={() => setPlan(false)} />}
     </Card>
   );
 }
 
-function ReportTable({ block, tone, edit }: { block: Block; tone: 'wk' | 'cum'; edit?: (l: Line, k: keyof TeamNums) => React.ReactNode }) {
+function ReportTable({ block, tone, edit, center }: { block: Block; tone: 'wk' | 'cum'; edit?: (l: Line, k: keyof TeamNums) => React.ReactNode; center?: boolean }) {
   return (
-    <table className="tbl fit rawrep">
+    <table className={`tbl fit rawrep${center ? ' rr-center' : ''}`}>
       <thead>
         <tr><th className={`rr-title ${tone}`}>{block.title}</th>{HEADS.map((h) => <th key={h}>{h}</th>)}</tr>
       </thead>
@@ -193,7 +209,7 @@ const WK_FILL = '#a9d08e';
 const CUM_FILL = '#f4b084';
 
 /** 보고 표 여러 개를 한 줄에 perRow 개씩 그림 */
-function drawBlocks(items: { b: Block; fill: string }[], perRow: number) {
+function drawBlocks(items: { b: Block; fill: string }[], perRow: number, center = false) {
   const S = 2;
   const LBL = 150;
   const CW = 96;
@@ -231,7 +247,7 @@ function drawBlocks(items: { b: Block; fill: string }[], perRow: number) {
       text(l.label, x0, y, LBL, '#111', 'center', l.kind === 'base' ? 600 : 800);
       const t = cells(l);
       const neg = [false, false, false, (dReq(l.v) ?? 0) < 0, (dRaw(l.v) ?? 0) < 0];
-      t.forEach((s, i) => text(s, x0 + LBL + i * CW, y, CW, neg[i] ? '#e00000' : '#111', 'right', l.kind === 'base' ? 600 : 800));
+      t.forEach((s, i) => text(s, x0 + LBL + i * CW, y, CW, neg[i] ? '#e00000' : '#111', center ? 'center' : 'right', l.kind === 'base' ? 600 : 800));
     });
     g.strokeStyle = '#7f7f7f';
     g.lineWidth = 0.8;
@@ -245,7 +261,7 @@ function drawBlocks(items: { b: Block; fill: string }[], perRow: number) {
   return c;
 }
 
-const drawReport = (r: Report) => drawBlocks([{ b: r.week, fill: WK_FILL }, { b: r.cum, fill: CUM_FILL }], 2);
+const drawReport = (r: Report, center = false) => drawBlocks([{ b: r.week, fill: WK_FILL }, { b: r.cum, fill: CUM_FILL }], 2, center);
 
 function ReportImage({ title, file, make, tsv, onClose }: { title: string; file: string; make: () => HTMLCanvasElement; tsv: string; onClose: () => void }) {
   const { notify } = useStore();
@@ -327,9 +343,9 @@ function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPi
   const month = Number(ym.slice(5));
   const ws = reportWeeks(ym);
   const nw = isNew(ym);
-  const blocks = ws.map((s) => ({ s, b: { title: nw ? `${weekNo(ym, s)}주` : `${month}월${weekNo(ym, s)}주`, lines: lines((k) => pickIn(weeks[s], ym, s, k), ym) } as Block }));
+  const blocks = ws.map((s) => ({ s, b: { title: wkTitle(ym, s), lines: lines((k) => pickIn(weeks[s], ym, s, k), ym) } as Block }));
   // 누계는 지금 보는 주까지 (앞으로의 주 원료돈이 대비에 섞이지 않게)
-  const cum: Block = { title: nw ? `${month}월 누계` : `${month}월누계`, lines: lines((k) => ws.filter((s) => s <= cur).map((s) => pickIn(weeks[s], ym, s, k)).reduce(addT, BLANK), ym) };
+  const cum = cumBlock(weeks, ym, ws.filter((s) => s <= cur));
   return (
     <div className="sheet-back" onClick={onClose} role="dialog" aria-modal="true" aria-label={`${month}월 원료돈 계획`}>
       <div className="sheet sheet-wide" onClick={(e) => e.stopPropagation()}>
@@ -341,16 +357,16 @@ function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPi
         <div className="monthgrid">
           {blocks.map(({ s, b }) => (
             <div key={s} className={`monthcell ${s === cur ? 'cur' : ''}`} onClick={() => onPick(s)} title="눌러서 이 주 보고 보기">
-              <ReportTable block={b} tone="wk" />
+              <ReportTable block={b} tone="wk" center={nw} />
             </div>
           ))}
-          <div className="monthcell"><ReportTable block={cum} tone="cum" /></div>
+          <div className="monthcell"><ReportTable block={cum} tone="cum" center={nw} /></div>
         </div>
         {img && (
           <ReportImage
             title={`${month}월 원료돈 계획 · 1팀`}
             file={`원료돈_${month}월_계획.png`}
-            make={() => drawBlocks([...blocks.map(({ b }) => ({ b, fill: WK_FILL })), { b: cum, fill: CUM_FILL }], nw ? blocks.length + 1 : 3)}
+            make={() => drawBlocks([...blocks.map(({ b }) => ({ b, fill: WK_FILL })), { b: cum, fill: CUM_FILL }], nw ? blocks.length + 1 : 3, nw)}
             tsv={blocksTsv([...blocks.map(({ b }) => b), cum])}
             onClose={() => setImg(false)}
           />

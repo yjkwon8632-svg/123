@@ -298,6 +298,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .rawrep th.rr-title.wk { background: light-dark(#a9d08e, #2f4a22); }
 .rawrep th.rr-title.cum { background: light-dark(#f4b084, #4a2e18); }
 .rawrep td.rr-label { font-weight: 500; text-align: center; }
+.rawrep.rr-center th, .rawrep.rr-center td, .rawrep.rr-center td.num, .rawrep.rr-center input { text-align: center !important; }
 .rawrep tr.rr-sum td { background: light-dark(#ffff00, #4a4a10) !important; font-weight: 700; }
 .rawrep tr.rr-team td { background: light-dark(#fce4d6, #3e2a20) !important; font-weight: 700; }
 .rawrep td.num { text-align: right; padding-right: 10px; font-variant-numeric: tabular-nums; }
