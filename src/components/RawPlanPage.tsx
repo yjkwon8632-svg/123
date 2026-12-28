@@ -200,7 +200,7 @@ function RawExcelButton({ months, farms, value }: { months: ReturnType<typeof pl
       const { blob, problems, fileName } = await buildRawXlsx(months, farms, value);
       const res = await saveFile(blob, fileName);
       if (res === 'host') notify('이 화면에서는 파일 저장이 막혀 있습니다. 브라우저로 열어 다시 해보세요.', 'err');
-      else if (res === 'saved') notify(problems.length ? `저장했습니다. 확인할 점: ${problems.join(' / ')}` : '클로드 계획을 엑셀로 저장했습니다. 위 요약표(권영제 전체·전월 실적)는 직접 넣어 주세요.', problems.length ? 'err' : 'ok');
+      else if (res === 'saved') notify(problems.length ? `저장했습니다. 확인할 점: ${problems.join(' / ')}` : '클로드 계획을 엑셀로 저장했습니다.', problems.length ? 'err' : 'ok');
     } catch { notify('엑셀 파일을 만들지 못했습니다.', 'err'); }
     finally { setBusy(false); }
   };
