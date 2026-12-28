@@ -6,7 +6,7 @@ import { addMonths } from '../lib/week';
 import { calcRaw, planMonths } from '../lib/rawplan';
 import { OWNERS, groupByOwner, ownerOf } from '../lib/owners';
 import { Card, CommitInput } from './ui';
-import { saveFile } from '../lib/share';
+import { downloads, saveFile } from '../lib/share';
 
 type Mode = 'cmp' | 'mine' | 'calc';
 const MODES: { id: Mode; label: string }[] = [
@@ -216,9 +216,23 @@ function OrigButton({ ym, month }: { ym: string; month: number }) {
     try {
       const f = await getRawFile(ym);
       if (!f) { notify('원본 파일을 찾지 못했습니다.', 'err'); return; }
-      const blob = new Blob([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], { type: f.mime || 'application/vnd.ms-excel' });
-      const res = await saveFile(blob, f.name);
-      if (res === 'host') notify('이 화면에서는 파일 저장이 막혀 있습니다. 브라우저로 열어 다시 해보세요.', 'err');
+      const bytes = Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0));
+      // 저장 기능이 받는 확장자가 정해져 있음(.xls 는 안 됨) → 그런 파일은 원본 그대로 zip 에 담아 저장
+      const ext = f.name.split('.').pop()?.toLowerCase() ?? '';
+      const ok = ['xlsx', 'csv', 'pdf', 'zip', 'docx', 'pptx', 'txt', 'json'].includes(ext);
+      const { zipSync } = await import('fflate');
+      const blob = ok ? new Blob([bytes]) : new Blob([zipSync({ [f.name]: [bytes, { level: 0 }] })]);
+      const name = ok ? f.name : f.name.replace(/\.[^.]+$/, '') + '.zip';
+      const d = await downloads();
+      if (!d) { notify('이 화면에서는 파일 저장이 막혀 있습니다. claude.ai 에서 열어 다시 해보세요.', 'err'); return; }
+      try {
+        await d.save({ filename: name, data: blob });
+        notify(ok ? '원본 파일을 저장했습니다.' : '원본 파일(.xls)을 zip 으로 묶어 저장했습니다. 압축을 풀면 원본 그대로입니다.');
+      } catch (e) {
+        const code = (e as { code?: string })?.code;
+        if (code === 'declined') return;
+        notify(code === 'host_unavailable' ? '이 앱에서는 파일 저장이 안 됩니다. 인터넷 브라우저나 컴퓨터에서 열어 다시 해보세요.' : `원본을 저장하지 못했습니다 (${code ?? '알 수 없음'}).`, 'err');
+      }
     } catch { notify('원본 파일을 내려받지 못했습니다.', 'err'); }
     finally { setBusy(false); }
   };

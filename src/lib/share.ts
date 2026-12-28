@@ -6,7 +6,7 @@ type Downloads = { save(r: { filename: string; data: Blob }): Promise<{ status: 
 type W = { claude?: { use(n: string): Promise<unknown> } };
 
 let dl: Promise<Downloads | null> | null = null;
-function downloads() {
+export function downloads() {
   if (!dl) {
     dl = (async () => {
       const c = (window as unknown as W).claude;
