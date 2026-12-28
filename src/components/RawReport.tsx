@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { SEND_MSG, saveImage } from '../lib/share';
 import { n0 } from '../lib/calc';
-import { monthWeeks, weekName } from '../lib/week';
+import { monthWeeks, planWeeks, weekName } from '../lib/week';
 import type { ShipWeek, TeamNums } from '../types';
 import { Card, CommitInput } from './ui';
 
@@ -34,6 +34,16 @@ const LAYOUT: ({ base: string } | { sum: string; label: string; of: string[]; te
 
 const pick = (w: ShipWeek | undefined, key: string): TeamNums =>
   !w ? BLANK : key === 'gn' ? { raw: w.raw, req: w.request, conf: w.confirmed } : (w.teams?.[key] ?? BLANK);
+const ZERO: TeamNums = { raw: 0, req: 0, conf: 0 };
+/** 새 양식: 그 달(ym)의 주(sun) 외부 숫자. 그 달 주차가 아닌(다른 달 이름의) 걸친 주는 영업일 0이면 0, 아니면 split[ym] */
+const owns = (ym: string, sun: string) => weekName(sun).ym === ym;
+const daysOf = (ym: string, sun: string) => planWeeks(ym).find((w) => w.sun === sun)?.days ?? 0;
+const pickIn = (w: ShipWeek | undefined, ym: string, sun: string, key: string): TeamNums =>
+  !isNew(ym) || owns(ym, sun) ? pick(w, key) : daysOf(ym, sun) === 0 ? ZERO : (w?.split?.[ym] ?? BLANK);
+/** 보고하는 달의 주 목록: 새 양식은 1일이 든 주부터(영업일 0 주 포함), 예전 양식은 그 달 이름의 주 */
+const reportWeeks = (ym: string) => (isNew(ym) ? planWeeks(ym).map((w) => w.sun) : monthWeeks(ym));
+const weekNo = (ym: string, sun: string) => reportWeeks(ym).indexOf(sun) + 1;
+
 const addN = (a: number | null, b: number | null) => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
 const addT = (a: TeamNums, b: TeamNums): TeamNums => ({ raw: addN(a.raw, b.raw), req: addN(a.req, b.req), conf: addN(a.conf, b.conf) });
 
@@ -53,15 +63,16 @@ function lines(get: (key: string) => TeamNums, ym: string): Line[] {
   );
 }
 
-function useReport(weeks: Record<string, ShipWeek>, sun: string) {
+function useReport(weeks: Record<string, ShipWeek>, ym: string, sun: string) {
   return useMemo(() => {
-    const { ym, month, n } = weekName(sun);
-    const upto = monthWeeks(ym).filter((s) => s <= sun);
+    const month = Number(ym.slice(5));
+    const n = weekNo(ym, sun);
+    const upto = reportWeeks(ym).filter((s) => s <= sun);
     const nw = isNew(ym);
-    const week: Block = { title: nw ? `${n}주` : `${month}월${n}주`, lines: lines((k) => pick(weeks[sun], k), ym) };
-    const cum: Block = { title: nw ? `${month}월 누계` : `${month}월누계`, lines: lines((k) => upto.map((s) => pick(weeks[s], k)).reduce(addT, BLANK), ym) };
+    const week: Block = { title: nw ? `${n}주` : `${month}월${n}주`, lines: lines((k) => pickIn(weeks[sun], ym, sun, k), ym) };
+    const cum: Block = { title: nw ? `${month}월 누계` : `${month}월누계`, lines: lines((k) => upto.map((s) => pickIn(weeks[s], ym, s, k)).reduce(addT, BLANK), ym) };
     return { month, n, week, cum };
-  }, [weeks, sun]);
+  }, [weeks, ym, sun]);
 }
 type Report = ReturnType<typeof useReport>;
 
@@ -80,10 +91,15 @@ function cells(l: Line) {
 export function RawReport({ sun: pageSun }: { sun: string }) {
   const { weeks, patchWeek } = useStore();
   // 보고 주차: 기본은 위에서 고른 주, 이 달 다른 주(1주·2주…)도 눌러서 볼 수 있음
-  const [sun, setSun] = useState(pageSun);
-  useEffect(() => setSun(pageSun), [pageSun]);
-  const r = useReport(weeks, sun);
-  const mw = monthWeeks(weekName(sun).ym);
+  const [sel, setSel] = useState({ ym: weekName(pageSun).ym, sun: pageSun });
+  useEffect(() => setSel({ ym: weekName(pageSun).ym, sun: pageSun }), [pageSun]);
+  const { ym, sun } = sel;
+  const setSun = (s: string) => setSel({ ym, sun: s });
+  const r = useReport(weeks, ym, sun);
+  const mw = reportWeeks(ym);
+  // 새 양식에서 다른 달 이름의 걸친 주: 영업일 0이면 0 고정, 아니면 이 달 몫(split)에 따로 입력
+  const splitWk = isNew(ym) && !owns(ym, sun);
+  const zeroWk = splitWk && daysOf(ym, sun) === 0;
   const [img, setImg] = useState(false);
   const [plan, setPlan] = useState(false);
   const wk = weeks[sun];
@@ -91,7 +107,9 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
   const save = (key: string, k: keyof TeamNums, v: string) => {
     const val = num(v);
     patchWeek(sun, (c) =>
-      key === 'gn'
+      splitWk
+        ? { split: { ...(c.split ?? {}), [ym]: { ...(c.split?.[ym] ?? BLANK), [k]: val } } }
+        : key === 'gn'
         ? { [k === 'raw' ? 'raw' : k === 'req' ? 'request' : 'confirmed']: val }
         : { teams: { ...(c.teams ?? {}), [key]: { ...(c.teams?.[key] ?? BLANK), [k]: val } } },
     ).catch(() => {});
@@ -110,25 +128,27 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
       <div className="rr-weeks" role="tablist" aria-label="보고 주차">
         {mw.map((s) => (
           <button key={s} role="tab" aria-selected={s === sun} className={`btn btn-sm ${s === sun ? 'btn-dark' : 'btn-line'}`} onClick={() => setSun(s)}>
-            {weekName(s).n}주
+            {weekNo(ym, s)}주
           </button>
         ))}
       </div>
       <div className="rawrep-grid">
         <ReportTable block={r.week} tone="wk"
           edit={(l, k) => {
-            if (l.kind !== 'base') return null;
-            const ph = l.key === 'gn' && k === 'conf' && shipSum(wk) ? String(shipSum(wk)) : '';
+            if (l.kind !== 'base' || zeroWk) return null;
+            const ph = !splitWk && l.key === 'gn' && k === 'conf' && shipSum(wk) ? String(shipSum(wk)) : '';
             return <CommitInput type="number" value={l.v[k] ?? ''} placeholder={ph} onCommit={(x) => save(l.key, k, x)} aria-label={`${l.label} ${k}`} />;
           }} />
         <ReportTable block={r.cum} tone="cum" />
       </div>
       <p className="mt-2 text-[12px] text-[var(--muted)]">
         왼쪽 주 표의 원료돈·요청·확정에 바로 입력합니다. 경기북부(외)는 위 출하계획과 같은 칸이고, 확정이 비어 있으면 출하계획 합계가 흐리게 보입니다.
-        대비 = 확정 − 요청/원료돈. 누계는 이 달 1주부터 {r.n}주까지 합계입니다. {isNew(weekName(sun).ym) ? '2027년 1월부터는 새 양식으로 외부(경기북부 외) 한 줄만 보고합니다.' : '1팀 합계 = 음성(동복) + 음성(신) + 경기북부(외).'}
+        대비 = 확정 − 요청/원료돈. 누계는 이 달 1주부터 {r.n}주까지 합계입니다. {isNew(ym) ? '2027년 1월부터는 새 양식으로 외부(경기북부 외) 한 줄만 보고합니다. 1주는 1일이 든 주이고, 영업일이 0인 주는 0입니다.' : '1팀 합계 = 음성(동복) + 음성(신) + 경기북부(외).'}
+        {zeroWk && <b> 이 주는 {r.month}월 영업일이 0이라 0으로 고정됩니다.</b>}
+        {splitWk && !zeroWk && <b> 이 주는 앞뒤 달에 걸친 주라, 여기 넣는 숫자는 {r.month}월 몫으로 따로 저장됩니다.</b>}
       </p>
       {img && <ReportImage title={`원료돈 보고용 표 · ${r.week.title}`} file={`원료돈_${r.week.title}.png`} make={() => drawReport(r)} tsv={asTsv(r)} onClose={() => setImg(false)} />}
-      {plan && <MonthPlan ym={weekName(sun).ym} cur={sun} onPick={(s) => { setSun(s); setPlan(false); }} onClose={() => setPlan(false)} />}
+      {plan && <MonthPlan ym={ym} cur={sun} onPick={(s) => { setSun(s); setPlan(false); }} onClose={() => setPlan(false)} />}
     </Card>
   );
 }
@@ -305,11 +325,11 @@ function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPi
     return () => removeEventListener('keydown', k);
   }, [onClose, img]);
   const month = Number(ym.slice(5));
-  const ws = monthWeeks(ym);
+  const ws = reportWeeks(ym);
   const nw = isNew(ym);
-  const blocks = ws.map((s) => ({ s, b: { title: nw ? `${weekName(s).n}주` : `${month}월${weekName(s).n}주`, lines: lines((k) => pick(weeks[s], k), ym) } as Block }));
+  const blocks = ws.map((s) => ({ s, b: { title: nw ? `${weekNo(ym, s)}주` : `${month}월${weekNo(ym, s)}주`, lines: lines((k) => pickIn(weeks[s], ym, s, k), ym) } as Block }));
   // 누계는 지금 보는 주까지 (앞으로의 주 원료돈이 대비에 섞이지 않게)
-  const cum: Block = { title: nw ? `${month}월 누계` : `${month}월누계`, lines: lines((k) => ws.filter((s) => s <= cur).map((s) => pick(weeks[s], k)).reduce(addT, BLANK), ym) };
+  const cum: Block = { title: nw ? `${month}월 누계` : `${month}월누계`, lines: lines((k) => ws.filter((s) => s <= cur).map((s) => pickIn(weeks[s], ym, s, k)).reduce(addT, BLANK), ym) };
   return (
     <div className="sheet-back" onClick={onClose} role="dialog" aria-modal="true" aria-label={`${month}월 원료돈 계획`}>
       <div className="sheet sheet-wide" onClick={(e) => e.stopPropagation()}>

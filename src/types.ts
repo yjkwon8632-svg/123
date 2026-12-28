@@ -132,6 +132,8 @@ export interface ShipWeek {
   confirmed: number | null; // 확정 (경기북부(외))
   /** 1팀 보고용 다른 구분(이천·삼죽·음성 동복, 음성 신선)의 원료돈·요청·확정 */
   teams?: Record<string, TeamNums>;
+  /** 두 달에 걸친 주에서 다른 달 몫(새 보고 양식): split[YYYY-MM] = 그 달 외부 원료돈·요청·확정 */
+  split?: Record<string, TeamNums>;
   done: boolean; // 주간 확정 완료
   doneBy: string;
   doneAt: string;

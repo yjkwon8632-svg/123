@@ -8,7 +8,9 @@ export function weekName(sun: string) {
   const wed = addDays(sun, 3);
   const ym = wed.slice(0, 7);
   const month = Number(wed.slice(5, 7));
-  const n = Math.floor((Number(wed.slice(8, 10)) - 1) / 7) + 1;
+  // 주차 번호: 그 달 1일(첫 평일)이 든 주가 1주 (원료돈 수급회의·주간물류계획표와 같음)
+  const k = planWeeks(ym).findIndex((w) => w.sun === sun);
+  const n = k >= 0 ? k + 1 : Math.floor((Number(wed.slice(8, 10)) - 1) / 7) + 1;
   return { month, n, label: `${month}월 ${n}주`, ym };
 }
 
