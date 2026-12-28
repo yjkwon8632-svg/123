@@ -325,6 +325,8 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .monthcell:hover { outline-color: var(--line); }
 .monthcell.cur { outline-color: #4caf50; }
 .monthgrid .rawrep th.rr-title { width: 118px; }
+/* 새 양식: 주차별로 아래로 나열 */
+.monthgrid.monthgrid-col { grid-template-columns: minmax(0, 720px); gap: 8px; }
 .monthgrid .rawrep td.rr-label { white-space: nowrap; font-size: 13px; }
 /* 원료돈 수급계획 */
 .rp-wrap { overflow-x: auto; }

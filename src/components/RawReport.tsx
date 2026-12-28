@@ -357,7 +357,7 @@ function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPi
           <button className="btn btn-dark btn-sm" onClick={() => setImg(true)}>이미지 저장</button>
           <button className="btn btn-ghost btn-sm" onClick={onClose}>닫기</button>
         </div>
-        <div className="monthgrid">
+        <div className={`monthgrid${nw ? ' monthgrid-col' : ''}`}>
           {blocks.map(({ s, b }) => (
             <div key={s} className={`monthcell ${s === cur ? 'cur' : ''}`} onClick={() => onPick(s)} title="눌러서 이 주 보고 보기">
               <ReportTable block={b} tone="wk" center={nw} />
@@ -369,7 +369,7 @@ function MonthPlan({ ym, cur, onPick, onClose }: { ym: string; cur: string; onPi
           <ReportImage
             title={`${month}월 원료돈 계획 · 1팀`}
             file={`원료돈_${month}월_계획.png`}
-            make={() => drawBlocks([...blocks.map(({ b }) => ({ b, fill: WK_FILL })), { b: cum, fill: CUM_FILL }], nw ? blocks.length + 1 : 3, nw)}
+            make={() => drawBlocks([...blocks.map(({ b }) => ({ b, fill: WK_FILL })), { b: cum, fill: CUM_FILL }], nw ? 1 : 3, nw)}
             tsv={blocksTsv([...blocks.map(({ b }) => b), cum])}
             onClose={() => setImg(false)}
           />
