@@ -4,7 +4,7 @@ import { n0 } from '../lib/calc';
 import { addDays, md, today } from '../lib/date';
 import { addMonths } from '../lib/week';
 import { calcRaw, planMonths } from '../lib/rawplan';
-import { groupByOwner } from '../lib/owners';
+import { OWNERS, groupByOwner, ownerOf } from '../lib/owners';
 import { Card, CommitInput } from './ui';
 import { saveFile } from '../lib/share';
 
@@ -40,8 +40,9 @@ export function RawPlanPage() {
   const farms = useMemo(() => {
     const list = [...calc.order];
     for (const m of months) for (const f of [...Object.keys(raws[m.ym]?.calcSnap ?? {}), ...Object.keys(raws[m.ym]?.cells ?? {})]) if (!list.includes(f)) list.push(f);
-    // 석 달 동안 숫자가 하나도 없는 농가는 뺌
-    return list.filter((f) => months.some((m) => m.cols.some((c) => cv(f, c.key) || mine(f, m.ym, c.sun))));
+    // 담당 농가는 0이어도 늘 보임. 그 밖의 농가는 석 달 동안 숫자가 하나도 없으면 뺌
+    for (const o of OWNERS) for (const f of o.farms) if (!list.includes(f)) list.push(f);
+    return list.filter((f) => ownerOf(f) !== '기타' || months.some((m) => m.cols.some((c) => cv(f, c.key) || mine(f, m.ym, c.sun))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [calc, raws, months]);
 
