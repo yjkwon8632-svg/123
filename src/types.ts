@@ -156,6 +156,9 @@ export interface RawPlan {
   /** 클로드 계획: 만들 때의 사육현황으로 한 번 계산해 고정 (사육현황이 바뀌어도 그대로) */
   calcSnap?: Record<string, Record<string, number>>;
   calcAt?: string;
+  /** 확정 원본 파일 이름 (파일은 rawfiles/{ym}) */
+  origName?: string;
+  origAt?: string;
   updatedAt: string;
   updatedBy: string;
 }

@@ -423,7 +423,11 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .wplan tbody.undated td.undated-day { font-weight: 700; color: light-dark(#b45309, #fbbf24); font-size: 12.5px; white-space: nowrap; }
 .wplan .undated-pick { font-size: 12px; padding: 1px 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
 .wplan td.note-cancel input { color: #dc2626; font-weight: 700; }
-.rawplan tr.rp-owner td { background: light-dark(#eef2f7, #1f2937); font-weight: 800; font-size: 12.5px; padding-top: 4px; padding-bottom: 4px; }
-.rawplan tr.rp-owner td.rp-farm { background: light-dark(#eef2f7, #1f2937); }
+/* 담당 칸: 농가 왼쪽, 묶음 전체를 세로로 합침 */
+.rawplan .rp-own { position: sticky; left: 0; z-index: 2; width: 58px; min-width: 58px; text-align: center; font-weight: 800; background: light-dark(#eef2f7, #1f2937); border-right: 1px solid var(--line); vertical-align: middle; }
+.rawplan th.rp-own { background: var(--soft); }
+.rawplan .rp-own.rp-all { background: light-dark(#ffff00, #4a4a10); text-align: left; }
+.rawplan tbody.rp-group td.rp-own { border-bottom: 1.5px solid var(--line); }
+.rawplan .rp-farm { left: 58px !important; }
 .rawplan tr.rp-sub td { background: light-dark(#fff3b0, #3f3f12); font-weight: 800; border-bottom: 1.5px solid var(--line); }
 .rawplan tr.rp-sub td.rp-farm { background: light-dark(#fff3b0, #3f3f12); }

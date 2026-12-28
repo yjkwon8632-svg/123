@@ -51,9 +51,9 @@ export function RawPlanPage() {
   const sumCalc = (f: (farm: string) => number, fs: string[] = farms) => fs.reduce((s, x) => s + f(x), 0);
   const groups = useMemo(() => groupByOwner(farms), [farms]);
   /** 합계 줄 (농가 묶음) */
-  const sumRow = (label: string, fs: string[], cls: string) => (
+  const sumRow = (label: string, fs: string[], cls: string, span = 1) => (
     <tr className={cls}>
-      <td className="rp-farm">{label}</td>
+      <td className={span > 1 ? 'rp-own rp-all' : 'rp-farm'} colSpan={span}>{label}</td>
       <td className="num rp-stock">{blank(sumCalc((f) => calc.stock.get(f) || 0, fs))}</td>
       {months.map((m) => {
         const all = m.cols.map((c) => ({
@@ -105,6 +105,7 @@ export function RawPlanPage() {
         right={
           <span className="flex flex-wrap gap-1" role="tablist">
             <RawExcelButton months={months} farms={farms} value={cv} />
+            {months.filter((m) => raws[m.ym]?.origName).map((m) => <OrigButton key={m.ym} ym={m.ym} month={m.month} />)}
             {MODES.map((x) => (
               <button key={x.id} role="tab" aria-selected={mode === x.id} className={`btn btn-sm ${mode === x.id ? 'btn-dark' : 'btn-line'}`} onClick={() => setMode(x.id)}>{x.label}</button>
             ))}
@@ -120,6 +121,7 @@ export function RawPlanPage() {
           <table className={`tbl rawplan mode-${mode}`}>
             <thead>
               <tr>
+                <th rowSpan={2} className="rp-own">담당</th>
                 <th rowSpan={2} className="rp-farm">농가</th>
                 <th rowSpan={2} className="rp-stock">현재고</th>
                 {months.map((m) => <th key={m.ym} colSpan={m.cols.length + 1} className="rp-month">{m.month}월 <span className="rp-tag">{fixed(m.ym) ? '고정' : m.ym < curYm ? '실적' : '실시간'}</span></th>)}
@@ -141,9 +143,9 @@ export function RawPlanPage() {
             </thead>
             {groups.map((g) => (
             <tbody key={g.name} className="rp-group">
-              <tr className="rp-owner"><td className="rp-farm">{g.name}</td><td colSpan={1 + months.reduce((s, m) => s + m.cols.length + 1, 0)} /></tr>
-              {g.farms.map((f) => (
+              {g.farms.map((f, j) => (
                 <tr key={f}>
+                  {j === 0 && <td rowSpan={g.farms.length + (groups.length > 1 ? 1 : 0)} className="rp-own">{g.name}</td>}
                   <td className="rp-farm">{f}</td>
                   <td className="num rp-stock">{blank(calc.stock.get(f) || 0)}</td>
                   {months.map((m) => {
@@ -165,11 +167,11 @@ export function RawPlanPage() {
                   })}
                 </tr>
               ))}
-              {groups.length > 1 && sumRow(`${g.name} 계`, g.farms, 'rp-sub')}
+              {groups.length > 1 && sumRow('계', g.farms, 'rp-sub')}
             </tbody>
             ))}
             <tfoot>
-              {sumRow('합계', farms, '')}
+              {sumRow('합계', farms, '', 2)}
             </tfoot>
           </table>
         </div>
@@ -177,6 +179,8 @@ export function RawPlanPage() {
           <li>클로드 계획: <b>「고정」</b> 달은 제출한 날의 사육현황으로 계산해 그대로 둔 값, <b>「실시간」</b> 달은 사육현황(출하 실적 + 자동 출하 예정)으로 바로바로 다시 계산한 값입니다. 제출하는 날 Claude 에게 「○월 고정해줘」라고 하면 고정합니다.</li>
           <li>주는 일~토. 달이 걸친 주는 두 달에 모두 나오고, 날짜가 속한 달로 나눕니다. (n일) = 그 달 출하일 수(공휴일 제외).</li>
           <li>「내 계획 입력」에서 칸을 고치면 바로 저장됩니다. 흐린 숫자는 클로드 계획입니다.</li>
+          <li>매달 마지막 주에 확정 파일을 Claude 에게 보내면: 그 달 「내 계획」에 넣고 클로드 계획을 고정하고, 보낸 파일은 <b>「○월 확정 원본」</b> 버튼으로 그대로 내려받을 수 있게 둡니다.</li>
+          <li>담당은 수급회의 파일의 담당자 칸 기준입니다. 담당 농가는 숫자가 없어도 늘 보입니다.</li>
         </ul>
       </Card>
     </div>
@@ -201,4 +205,22 @@ function RawExcelButton({ months, farms, value }: { months: ReturnType<typeof pl
     finally { setBusy(false); }
   };
   return <button className="btn btn-sm btn-line" onClick={save} disabled={busy} title="클로드 계획을 신선 제출용 양식으로 저장">{busy ? '만드는 중…' : '엑셀 저장(클로드 계획)'}</button>;
+}
+
+/** 확정 원본 파일(사용자가 공유한 원료돈 수급회의 파일) 그대로 내려받기 */
+function OrigButton({ ym, month }: { ym: string; month: number }) {
+  const { notify, getRawFile, raws } = useStore();
+  const [busy, setBusy] = useState(false);
+  const down = async () => {
+    setBusy(true);
+    try {
+      const f = await getRawFile(ym);
+      if (!f) { notify('원본 파일을 찾지 못했습니다.', 'err'); return; }
+      const blob = new Blob([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], { type: f.mime || 'application/vnd.ms-excel' });
+      const res = await saveFile(blob, f.name);
+      if (res === 'host') notify('이 화면에서는 파일 저장이 막혀 있습니다. 브라우저로 열어 다시 해보세요.', 'err');
+    } catch { notify('원본 파일을 내려받지 못했습니다.', 'err'); }
+    finally { setBusy(false); }
+  };
+  return <button className="btn btn-sm btn-line" onClick={down} disabled={busy} title={raws[ym]?.origName}>{busy ? '받는 중…' : `${month}월 확정 원본`}</button>;
 }

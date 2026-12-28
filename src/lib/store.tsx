@@ -16,6 +16,8 @@ interface Backend {
   start(onLots: (lots: LotRec[], confirmed: boolean) => void, onParams: (p: Params) => void, onError: (code: string) => void, onWeeks: (w: ShipWeek[]) => void, onRaw: (r: RawPlan[]) => void, onResults: (r: ResultMonth[]) => void): () => void;
   saveResults(ym: string, r: ResultMonth): Promise<void>;
   saveRaw(ym: string, r: RawPlan): Promise<void>;
+  /** 원료돈 계획 원본 파일 (rawfiles/{ym}: name · mime · b64) */
+  getFile(ym: string): Promise<{ name: string; mime: string; b64: string } | null>;
   saveWeek(id: string, w: Partial<ShipWeek>, create: boolean): Promise<void>;
   update(id: string, patch: Partial<Lot>): Promise<void>;
   create(id: string, lot: Lot): Promise<void>;
@@ -66,6 +68,7 @@ function dbBackend(db: Db): Backend {
     remove: (id) => db.doc(`lots/${id}`).delete(),
     setParams: (p) => db.doc('config/params').set(p as unknown as Record<string, unknown>),
     saveRaw: (ym, r) => db.doc(`rawplans/${ym}`).set(r as unknown as Record<string, unknown>),
+    getFile: async (ym) => { const s = await db.doc(`rawfiles/${ym}`).get(); return s.exists ? (s.data() as { name: string; mime: string; b64: string }) : null; },
     saveResults: (ym, r) => db.doc(`shipresults/${ym}`).set(r as unknown as Record<string, unknown>),
   };
 }
@@ -112,6 +115,7 @@ function localBackend(): Backend {
       localStorage.setItem(SK, JSON.stringify(all));
       listeners.forEach((f) => f());
     },
+    getFile: async () => null,
     async saveRaw(ym, r) {
       const all = JSON.parse(localStorage.getItem(RK) || '{}');
       all[ym] = r;
@@ -165,6 +169,8 @@ interface Store {
   setRawCell(ym: string, farm: string, sun: string, n: number | null): Promise<void>;
   /** 클로드 계획을 지금 사육현황으로 계산해 고정 (이미 있으면 그대로) */
   snapRaw(ym: string, calcSnap: Record<string, Record<string, number>>): Promise<void>;
+  /** 원료돈 계획 원본 파일 가져오기 */
+  getRawFile(ym: string): Promise<{ name: string; mime: string; b64: string } | null>;
   toasts: Toast[];
   notify(text: string, tone?: 'ok' | 'err'): void;
 }
@@ -287,6 +293,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const asks = rows.filter((r) => r.link === 'ask' && !before.has(r.id)).length;
       if (asks) notify(`남은 재고가 2차 정도라 구간을 정해야 하는 출하가 ${asks}건 있습니다. 위 「구간 확인」에서 정해 주세요.`, 'err');
     }, msg),
+    getRawFile: (ym) => (backend.current ? backend.current.getFile(ym) : Promise.resolve(null)),
     setRawCell: (ym, farm, sun, n) => run(`raw:${ym}`, async () => {
       const cur = rawsRef.current[ym] ?? { ym, cells: {}, updatedAt: '', updatedBy: '' };
       const row = { ...(cur.cells[farm] ?? {}) };
