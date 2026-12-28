@@ -4,6 +4,7 @@ import { n0 } from '../lib/calc';
 import { addDays, md, today } from '../lib/date';
 import { addMonths } from '../lib/week';
 import { calcRaw, planMonths } from '../lib/rawplan';
+import { groupByOwner } from '../lib/owners';
 import { Card, CommitInput } from './ui';
 import { saveFile } from '../lib/share';
 
@@ -46,7 +47,28 @@ export function RawPlanPage() {
 
   if (!loaded) return <p className="py-20 text-center text-[var(--muted)]">데이터를 불러오는 중…</p>;
 
-  const sumCalc = (f: (farm: string) => number) => farms.reduce((s, x) => s + f(x), 0);
+  const sumCalc = (f: (farm: string) => number, fs: string[] = farms) => fs.reduce((s, x) => s + f(x), 0);
+  const groups = useMemo(() => groupByOwner(farms), [farms]);
+  /** 합계 줄 (농가 묶음) */
+  const sumRow = (label: string, fs: string[], cls: string) => (
+    <tr className={cls}>
+      <td className="rp-farm">{label}</td>
+      <td className="num rp-stock">{blank(sumCalc((f) => calc.stock.get(f) || 0, fs))}</td>
+      {months.map((m) => {
+        const all = m.cols.map((c) => ({
+          c: sumCalc((f) => cv(f, c.key), fs),
+          m: fs.some((f) => mine(f, m.ym, c.sun) != null) ? sumCalc((f) => mine(f, m.ym, c.sun) ?? 0, fs) : null,
+        }));
+        const tm = all.some((x) => x.m != null) ? all.reduce((s, x) => s + (x.m ?? 0), 0) : null;
+        return (
+          <Fragment key={m.ym}>
+            {all.map((x, i) => <td key={m.cols[i].key} className={`num${sw(m.cols[i].sun)}`}><Cell c={x.c} m={x.m} /></td>)}
+            <td className="num rp-tot"><Cell c={all.reduce((s, x) => s + x.c, 0)} m={tm} /></td>
+          </Fragment>
+        );
+      })}
+    </tr>
+  );
   // 달에 걸친 주(평일이 두 달에 걸침): 두 달 모두에 나오므로 「같은 주」 표시
   const sw = (sun: string) => (new Set([1, 2, 3, 4, 5].map((i) => addDays(sun, i).slice(0, 7))).size > 1 ? ' rp-split' : '');
   const thisSun = (() => { const d = new Date(now + 'T00:00:00'); d.setDate(d.getDate() - d.getDay()); return d.toISOString().slice(0, 10); })();
@@ -116,8 +138,10 @@ export function RawPlanPage() {
                 ))}
               </tr>
             </thead>
-            <tbody>
-              {farms.map((f) => (
+            {groups.map((g) => (
+            <tbody key={g.name} className="rp-group">
+              <tr className="rp-owner"><td className="rp-farm">{g.name}</td><td colSpan={1 + months.reduce((s, m) => s + m.cols.length + 1, 0)} /></tr>
+              {g.farms.map((f) => (
                 <tr key={f}>
                   <td className="rp-farm">{f}</td>
                   <td className="num rp-stock">{blank(calc.stock.get(f) || 0)}</td>
@@ -140,26 +164,11 @@ export function RawPlanPage() {
                   })}
                 </tr>
               ))}
+              {groups.length > 1 && sumRow(`${g.name} 계`, g.farms, 'rp-sub')}
             </tbody>
+            ))}
             <tfoot>
-              <tr>
-                <td className="rp-farm">합계</td>
-                <td className="num rp-stock">{blank(sumCalc((f) => calc.stock.get(f) || 0))}</td>
-                {months.map((m) => {
-                  const col = (c: (typeof m.cols)[number]) => ({
-                    c: sumCalc((f) => cv(f, c.key)),
-                    m: farms.some((f) => mine(f, m.ym, c.sun) != null) ? sumCalc((f) => mine(f, m.ym, c.sun) ?? 0) : null,
-                  });
-                  const all = m.cols.map(col);
-                  const tm = all.some((x) => x.m != null) ? all.reduce((s, x) => s + (x.m ?? 0), 0) : null;
-                  return (
-                    <Fragment key={m.ym}>
-                      {all.map((x, i) => <td key={m.cols[i].key} className={`num${sw(m.cols[i].sun)}`}><Cell c={x.c} m={x.m} /></td>)}
-                      <td className="num rp-tot"><Cell c={all.reduce((s, x) => s + x.c, 0)} m={tm} /></td>
-                    </Fragment>
-                  );
-                })}
-              </tr>
+              {sumRow('합계', farms, '')}
             </tfoot>
           </table>
         </div>

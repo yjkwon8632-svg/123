@@ -423,3 +423,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .wplan tbody.undated td.undated-day { font-weight: 700; color: light-dark(#b45309, #fbbf24); font-size: 12.5px; white-space: nowrap; }
 .wplan .undated-pick { font-size: 12px; padding: 1px 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
 .wplan td.note-cancel input { color: #dc2626; font-weight: 700; }
+.rawplan tr.rp-owner td { background: light-dark(#eef2f7, #1f2937); font-weight: 800; font-size: 12.5px; padding-top: 4px; padding-bottom: 4px; }
+.rawplan tr.rp-owner td.rp-farm { background: light-dark(#eef2f7, #1f2937); }
+.rawplan tr.rp-sub td { background: light-dark(#fff3b0, #3f3f12); font-weight: 800; border-bottom: 1.5px solid var(--line); }
+.rawplan tr.rp-sub td.rp-farm { background: light-dark(#fff3b0, #3f3f12); }
