@@ -46,10 +46,11 @@ export function RawPlanPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [calc, raws, months]);
 
+  const groups = useMemo(() => groupByOwner(farms), [farms]);
+
   if (!loaded) return <p className="py-20 text-center text-[var(--muted)]">데이터를 불러오는 중…</p>;
 
   const sumCalc = (f: (farm: string) => number, fs: string[] = farms) => fs.reduce((s, x) => s + f(x), 0);
-  const groups = useMemo(() => groupByOwner(farms), [farms]);
   /** 합계 줄 (농가 묶음) */
   const sumRow = (label: string, fs: string[], cls: string, span = 1) => (
     <tr className={cls}>
