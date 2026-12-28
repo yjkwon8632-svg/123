@@ -327,7 +327,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .rawplan th { font-weight: 600; font-size: 12.5px; }
 .rawplan th.rp-month { background: light-dark(#a9d08e, #2f4a22); color: var(--ink); font-size: 14px; font-weight: 800; border-left: 2px solid var(--bg); }
 .rawplan .rp-date { font-size: 11px; color: var(--muted); font-weight: 400; }
-.rawplan .rp-farm { text-align: left; font-weight: 600; position: sticky; left: 0; background: var(--card, var(--bg)); z-index: 1; min-width: 72px; }
+.rawplan .rp-farm { text-align: center; font-weight: 600; position: sticky; left: 0; background: var(--card, var(--bg)); z-index: 1; min-width: 72px; }
 .rawplan .rp-stock { color: var(--muted); }
 .rawplan td.num { text-align: right; }
 .rawplan .rp-tot { background: light-dark(#fff8c4, #3a3a14); font-weight: 700; }
@@ -426,7 +426,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 /* 담당 칸: 농가 왼쪽, 묶음 전체를 세로로 합침 */
 .rawplan .rp-own { position: sticky; left: 0; z-index: 2; width: 58px; min-width: 58px; text-align: center; font-weight: 800; background: light-dark(#eef2f7, #1f2937); border-right: 1px solid var(--line); vertical-align: middle; }
 .rawplan th.rp-own { background: var(--soft); }
-.rawplan .rp-own.rp-all { background: light-dark(#ffff00, #4a4a10); text-align: left; }
+.rawplan .rp-own.rp-all { background: light-dark(#ffff00, #4a4a10); text-align: center; }
 .rawplan tbody.rp-group td.rp-own { border-bottom: 1.5px solid var(--line); }
 .rawplan .rp-farm { left: 58px !important; }
 .rawplan tr.rp-sub td { background: light-dark(#fff3b0, #3f3f12); font-weight: 800; border-bottom: 1.5px solid var(--line); }
