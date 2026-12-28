@@ -299,6 +299,8 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .rawrep th.rr-title { width: 104px; font-weight: 700; }
 .rawrep th.rr-title.wk { background: light-dark(#a9d08e, #2f4a22); }
 .rawrep th.rr-title.cum { background: light-dark(#f4b084, #4a2e18); }
+.rr-t { white-space: nowrap; }
+.rr-days { font-size: 0.78em; font-weight: 600; margin-left: 1px; }
 .rawrep td.rr-label { font-weight: 500; text-align: center; }
 .rawrep.rr-center th, .rawrep.rr-center td, .rawrep.rr-center td.num, .rawrep.rr-center input { text-align: center !important; }
 /* 새 양식: 6칸 모두 같은 너비 */

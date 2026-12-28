@@ -146,7 +146,7 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
       <div className="rr-weeks" role="tablist" aria-label="보고 주차">
         {mw.map((s) => (
           <button key={s} role="tab" aria-selected={s === sun} className={`btn btn-sm ${s === sun ? 'btn-dark' : 'btn-line'}`} onClick={() => setSun(s)}>
-            {isNew(ym) ? wkTitle(ym, s) : `${weekNo(ym, s)}주`}
+            {isNew(ym) ? <Small t={wkTitle(ym, s)} /> : `${weekNo(ym, s)}주`}
           </button>
         ))}
       </div>
@@ -171,12 +171,19 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
   );
 }
 
+/** 「1월 1주(0)」의 괄호(영업일)만 작게 */
+const splitParen = (t: string) => { const m = t.match(/^(.*?)(\(\d+\))$/); return m ? [m[1], m[2]] : [t, '']; };
+function Small({ t }: { t: string }) {
+  const [a, b] = splitParen(t);
+  return <span className="rr-t">{a}{b && <span className="rr-days">{b}</span>}</span>;
+}
+
 function ReportTable({ block, tone, edit, center }: { block: Block; tone: 'wk' | 'cum'; edit?: (l: Line, k: keyof TeamNums) => React.ReactNode; center?: boolean }) {
   return (
     <table className={`tbl fit rawrep${center ? ' rr-center' : ''}`}>
       {center && <colgroup>{Array.from({ length: 6 }, (_, i) => <col key={i} style={{ width: `${100 / 6}%` }} />)}</colgroup>}
       <thead>
-        <tr><th className={`rr-title ${tone}`}>{block.title}</th>{HEADS.map((h) => <th key={h}>{h}</th>)}</tr>
+        <tr><th className={`rr-title ${tone}`}><Small t={block.title} /></th>{HEADS.map((h) => <th key={h}>{h}</th>)}</tr>
       </thead>
       <tbody>
         {block.lines.map((l) => {
@@ -242,7 +249,21 @@ function drawBlocks(items: { b: Block; fill: string }[], perRow: number, center 
   const table = (x0: number, y0: number, b: Block, title: string) => {
     g.fillStyle = title;
     g.fillRect(x0, y0, LBL, ROW);
-    text(b.title, x0, y0, LBL, '#111', 'center', 800);
+    {
+      // 괄호(영업일)는 작은 글씨로
+      const [a, p] = splitParen(b.title);
+      g.textBaseline = 'middle';
+      g.font = `800 21px ${FONT}`;
+      const wa = g.measureText(a).width;
+      g.font = `700 15px ${FONT}`;
+      const wp = p ? g.measureText(p).width : 0;
+      const x = x0 + (LBL - wa - wp) / 2;
+      g.fillStyle = '#111';
+      g.textAlign = 'left';
+      g.font = `800 21px ${FONT}`;
+      g.fillText(a, x, y0 + ROW / 2 + 1);
+      if (p) { g.font = `700 15px ${FONT}`; g.fillText(p, x + wa, y0 + ROW / 2 + 2); }
+    }
     HEADS.forEach((h, i) => text(h, x0 + LBL + i * CW, y0, CW, '#111', 'center', 700, 18));
     b.lines.forEach((l, j) => {
       const y = y0 + ROW * (j + 1);
