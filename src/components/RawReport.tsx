@@ -50,7 +50,8 @@ const wkTitle = (ym: string, sun: string) => {
   const n = weekNo(ym, sun);
   if (!isNew(ym)) return `${Number(ym.slice(5))}월${n}주`;
   const d = daysOf(ym, sun);
-  return d === 5 ? `${n}주` : `${n}주(${d})`;
+  const m = Number(ym.slice(5));
+  return d === 5 ? `${m}월 ${n}주` : `${m}월 ${n}주(${d})`;
 };
 /** 누계 표: list 주들 중 요청·확정이 들어간 주만 더함. 새 양식은 제목에 그 달 영업일 합계 */
 function cumBlock(weeks: Record<string, ShipWeek>, ym: string, list: string[]): Block {
@@ -149,7 +150,7 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
           </button>
         ))}
       </div>
-      <div className="rawrep-grid">
+      <div className={`rawrep-grid${isNew(ym) ? ' rawrep-col' : ''}`}>
         <ReportTable block={r.week} tone="wk" center={isNew(ym)}
           edit={(l, k) => {
             if (l.kind !== 'base' || zeroWk) return null;
@@ -264,7 +265,7 @@ function drawBlocks(items: { b: Block; fill: string }[], perRow: number, center 
   return c;
 }
 
-const drawReport = (r: Report, center = false) => drawBlocks([{ b: r.week, fill: WK_FILL }, { b: r.cum, fill: CUM_FILL }], 2, center);
+const drawReport = (r: Report, center = false) => drawBlocks([{ b: r.week, fill: WK_FILL }, { b: r.cum, fill: CUM_FILL }], center ? 1 : 2, center);
 
 function ReportImage({ title, file, make, tsv, onClose }: { title: string; file: string; make: () => HTMLCanvasElement; tsv: string; onClose: () => void }) {
   const { notify } = useStore();

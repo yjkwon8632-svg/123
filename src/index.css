@@ -292,6 +292,8 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 /* 원료돈 주간 보고 (1팀) */
 .rawrep-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1100px) { .rawrep-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* 새 양식: 주 표 아래에 누계 표 */
+.rawrep-grid.rawrep-col { grid-template-columns: minmax(0, 720px) !important; gap: 8px; }
 .tbl.fit.rawrep { min-width: 0; font-size: 13.5px; }
 .rawrep th { font-weight: 600; color: var(--ink); background: var(--bg); }
 .rawrep th.rr-title { width: 104px; font-weight: 700; }
