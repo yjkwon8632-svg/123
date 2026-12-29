@@ -431,6 +431,9 @@ function LossLockBar({ refDate }: { refDate: string }) {
   const sat = addDays(sun, 6);
   const lock = params.lossLock || '';
   const done = !!lock && lock >= sat;
+  // 다음에 걸 마감: 마감이 이번 주보다 뒤처져 있으면 그다음 한 주, 아니면 이번 주
+  const nSat = lock && addDays(lock, 7) < sat ? addDays(lock, 7) : sat;
+  const nSun = addDays(nSat, -6);
   return (
     <div className="lockbar">
       {lock && (
@@ -439,8 +442,9 @@ function LossLockBar({ refDate }: { refDate: string }) {
         </span>
       )}
       {!done && (
-        <ConfirmButton className="btn-sm btn-lock" armedLabel={`${md(sun)}~${md(sat)} 마감할까요?`} onConfirm={() => setLossLock(sat, `${md(sun)}~${md(sat)} 주차를 마감했습니다. 이 주까지 폐사는 고칠 수 없습니다.`).catch(() => {})}>
-          이번 주 마감 ({md(sun)}~{md(sat)})
+        // 마감을 풀었다가 다시 걸 때는 한 주씩: 마감된 다음 주부터 차례로
+        <ConfirmButton className="btn-sm btn-lock" armedLabel={`${md(nSun)}~${md(nSat)} 마감할까요?`} onConfirm={() => setLossLock(nSat, `${md(nSun)}~${md(nSat)} 주차를 마감했습니다. 이 주까지 폐사는 고칠 수 없습니다.`).catch(() => {})}>
+          {nSat === sat ? '이번 주 마감' : '한 주 다시 마감'} ({md(nSun)}~{md(nSat)})
         </ConfirmButton>
       )}
       {lock && (
