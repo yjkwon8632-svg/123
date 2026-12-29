@@ -23,9 +23,11 @@ export function planLinks(rows: ShipResult[], lots: LotRec[], p: Params): ShipRe
     stock.set(l.id, (l.headIn || 0) - (l.claim || 0) - sum(l.losses) - sum(ships));
   }
   const out = new Map<string, ShipResult>();
-  // 직접 정한 줄 먼저 (두수·농장이 그대로일 때만)
+  // 직접 정한 줄, 이미 자동으로 넣은 줄은 그대로 둠 (두수·농장이 그대로일 때만).
+  // 다른 줄을 고쳐도 지난 출하가 다시 「구간 확인」으로 바뀌지 않게
   for (const r of rows) {
-    if (r.link === 'set' && r.allocKey === keyOf(r)) {
+    const kept = r.link === 'set' || (r.link === 'auto' && (r.alloc?.length ?? 0) > 0);
+    if (kept && r.allocKey === keyOf(r)) {
       for (const a of r.alloc ?? []) stock.set(a.lot, (stock.get(a.lot) ?? 0) - a.count);
       out.set(r.id, r);
     }

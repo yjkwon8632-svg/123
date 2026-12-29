@@ -373,8 +373,8 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .btn-warn { background: #fdecea; color: #c0392b; border: 1px solid #f1b0a8; font-weight: 700; }
 .link-txt { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
 .link-txt:hover { text-decoration: underline; }
-.linkbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid #f1b0a8; border-radius: 10px; background: #fffaf9; }
-.linkopt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line, #e3e3e3); border-radius: 8px; background: #fff; font-size: 13px; }
+.linkbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid light-dark(#f1b0a8, #7a3b35); border-radius: 10px; background: light-dark(#fffaf9, #1e1514); color: var(--ink); }
+.linkopt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line, #e3e3e3); border-radius: 8px; background: var(--bg); font-size: 13px; }
 .linkopt .inp { width: 70px; text-align: right; }
 .wk-res tr.wk-head td { background: var(--soft); font-weight: 700; border-top: 2px solid var(--line); }
 .wk-res tr.wk-farm td:first-child { padding-left: 22px; }
