@@ -65,7 +65,10 @@ export function planWeeks(ym: string) {
     const wd = [1, 2, 3, 4, 5].map((i) => addDays(sun, i));
     if (wd[0].slice(0, 7) > ym) break;
     if (!wd.some((d) => d.slice(0, 7) === ym)) continue;
-    out.push({ key: `${ym}|${sun}`, ym, sun, n: out.length + 1, days: workDaysIn(sun, ym) });
+    const days = workDaysIn(sun, ym);
+    // 1일이 든 주라도 이 달 영업일이 0이면 (예: 2027-01, 1/1 휴일·1/2 토) 이 달 주로 세지 않음 → 다음 주가 1주
+    if (!out.length && days === 0) continue;
+    out.push({ key: `${ym}|${sun}`, ym, sun, n: out.length + 1, days });
   }
   return out;
 }

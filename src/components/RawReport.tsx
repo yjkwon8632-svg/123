@@ -40,7 +40,7 @@ const owns = (ym: string, sun: string) => weekName(sun).ym === ym;
 const daysOf = (ym: string, sun: string) => planWeeks(ym).find((w) => w.sun === sun)?.days ?? 0;
 const pickIn = (w: ShipWeek | undefined, ym: string, sun: string, key: string): TeamNums =>
   !isNew(ym) || owns(ym, sun) ? pick(w, key) : daysOf(ym, sun) === 0 ? ZERO : (w?.split?.[ym] ?? BLANK);
-/** 보고하는 달의 주 목록: 새 양식은 1일이 든 주부터(영업일 0 주 포함), 예전 양식은 그 달 이름의 주 */
+/** 보고하는 달의 주 목록: 새 양식은 1일이 든 주부터(그 주 이 달 영업일이 0이면 다음 주부터), 예전 양식은 그 달 이름의 주 */
 const reportWeeks = (ym: string) => (isNew(ym) ? planWeeks(ym).map((w) => w.sun) : monthWeeks(ym));
 const weekNo = (ym: string, sun: string) => reportWeeks(ym).indexOf(sun) + 1;
 /** 누계에는 요청·확정이 둘 다 들어간 주만 넣음 */
@@ -161,7 +161,7 @@ export function RawReport({ sun: pageSun }: { sun: string }) {
       </div>
       <p className="mt-2 text-[12px] text-[var(--muted)]">
         왼쪽 주 표의 원료돈·요청·확정에 바로 입력합니다. 경기북부(외)는 위 출하계획과 같은 칸이고, 확정이 비어 있으면 출하계획 합계가 흐리게 보입니다.
-        대비 = 확정 − 요청/원료돈. 누계는 이 달 1주부터 {r.n}주까지 중 요청·확정이 모두 들어간 주만 더합니다. {isNew(ym) ? '2027년 1월부터는 새 양식으로 외부(경기북부 외) 한 줄만 보고합니다. 1주는 1일이 든 주이고, 영업일이 0인 주는 0입니다.' : '1팀 합계 = 음성(동복) + 음성(신) + 경기북부(외).'}
+        대비 = 확정 − 요청/원료돈. 누계는 이 달 1주부터 {r.n}주까지 중 요청·확정이 모두 들어간 주만 더합니다. {isNew(ym) ? '2027년 1월부터는 새 양식으로 외부(경기북부 외) 한 줄만 보고합니다. 1주는 1일이 든 주이고, 그 주에 이 달 영업일이 없으면 다음 주가 1주입니다.' : '1팀 합계 = 음성(동복) + 음성(신) + 경기북부(외).'}
         {zeroWk && <b> 이 주는 {r.month}월 영업일이 0이라 0으로 고정됩니다.</b>}
         {splitWk && !zeroWk && <b> 이 주는 앞뒤 달에 걸친 주라, 여기 넣는 숫자는 {r.month}월 몫으로 따로 저장됩니다.</b>}
       </p>
