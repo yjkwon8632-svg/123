@@ -338,6 +338,17 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
     return new Map(act.map(({ l }) => [l.id, (plans.get(l.id) ?? []).filter((p) => p.auto && p.date >= a && p.date < b).reduce((s, p) => s + p.count, 0)]));
   }, [rows, shipWeeks, params, now]);
   const nextSun = addDays(weekStart(now), 7);
+  // 월별 출하: 보이는 구간들의 출하가 있는 달 + 이번 달. 4달이 넘으면 앞쪽은 「이전」으로 묶음
+  const shipMonths = useMemo(() => {
+    const set = new Set<string>([now.slice(0, 7)]);
+    for (const { l } of rows) for (const sh of l.ships) if (sh.date) set.add(sh.date.slice(0, 7));
+    const all = [...set].sort();
+    const keep = all.slice(-4);
+    return { keep, before: all.length > keep.length ? keep[0] : '' };
+  }, [rows, now]);
+  const monthShip = (l: LotRec, m: string) => l.ships.reduce((t, sh) => t + ((m === 'before' ? sh.date && sh.date.slice(0, 7) < shipMonths.before : sh.date?.slice(0, 7) === m) ? Number(sh.count) || 0 : 0), 0);
+  const mCols = [...(shipMonths.before ? ['before'] : []), ...shipMonths.keep];
+  const mLabel = (m: string) => (m === 'before' ? '이전' : `${Number(m.slice(5))}월`);
   const tot = rows.reduce(
     (a, { x }) => ({ net: a.net + x.net, loss: a.loss + x.loss, ship: a.ship + x.ship, stock: a.stock + x.stock, exp: a.exp + (x.active ? x.expected : 0) }),
     { net: 0, loss: 0, ship: 0, stock: 0, exp: 0 },
@@ -350,7 +361,9 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
             <tr>
               <th className="c-farm">농가</th><th className="c-grp">그룹명</th><th className="c-barn">동</th><th className="c-date">전입일<br />일령</th><th>자돈</th>
               <th>크레임</th><th>실정산</th><th>평체</th><th>손실<br />손실율</th>
-              <th>출하</th><th>현재고</th><th>육성율</th>
+              <th>출하</th>
+              {mCols.map((m) => <th key={m} className="c-mship">{mLabel(m)}<br /><span className="font-normal">출하</span></th>)}
+              <th>현재고</th><th>육성율</th>
               {VAX.map((v) => <th key={v.key} className="vaxh" title={v.rule}>{v.label}{v.rule && <><br /><span className="font-normal">{v.rule.replace('전입 후 ', '').replace('전입 ', '')}</span></>}</th>)}
               <th>첫출하<br />예상</th>
               <th className="r">출하예상</th><th className="c-next" title={`${md(nextSun)}(일)~${md(addDays(nextSun, 6))}(토)`}>다음주 출하<br /><span className="font-normal">{md(nextSun)}~</span></th><th className="c-settle">사육비<br />정산</th>
@@ -369,6 +382,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <td className="num">{n1(x.avgW)}</td>
                 <td className="num">{n0(x.loss)}<div className="sub"><span className={Math.round(x.lossRate * 1000) > 50 ? 'surv-bad loss-bad' : ''}>{pct(x.lossRate)}</span></div></td>
                 <td className="num">{n0(x.ship)}</td>
+                {mCols.map((m) => { const v = monthShip(l, m); return <td key={m} className={`num c-mship ${v ? '' : 'text-[var(--muted)]'}`}>{v ? n0(v) : '-'}</td>; })}
                 <td className="num font-semibold">{n0(x.stock)}</td>
                 <td className="num"><span className={survCls(x.survival)}>{pct(x.survival)}</span></td>
                 {VAX.map((v) => <VaxCell key={v.key} l={l} k={v.key} active={x.active} now={today()} />)}
@@ -378,7 +392,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <SettleCell l={l} />
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={21} className="py-10 text-center text-[var(--muted)]">조건에 맞는 구간이 없습니다.</td></tr>}
+            {!rows.length && <tr><td colSpan={21 + mCols.length} className="py-10 text-center text-[var(--muted)]">조건에 맞는 구간이 없습니다.</td></tr>}
           </tbody>
           {rows.length > 0 && (
             <tfoot>
@@ -388,6 +402,7 @@ function Summary({ rows, openLot }: { rows: Row[]; openLot: (id: string) => void
                 <td className="num">{n0(tot.net)}</td><td />
                 <td className="num">{n0(tot.loss)}<div className="sub">{pct(tot.net ? tot.loss / tot.net : 0)}</div></td>
                 <td className="num">{n0(tot.ship)}</td>
+                {mCols.map((m) => <td key={m} className="num c-mship">{n0(rows.reduce((t, r) => t + monthShip(r.l, m), 0))}</td>)}
                 <td className="num">{n0(tot.stock)}</td>
                 <td className="num">{pct(tot.net ? (tot.ship + tot.stock) / tot.net : 0)}</td>
                 <td colSpan={4} />

@@ -443,3 +443,5 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .rawplan .rp-farm { left: 58px !important; }
 .rawplan tr.rp-sub td { background: light-dark(#fff3b0, #3f3f12); font-weight: 800; border-bottom: 1.5px solid var(--line); }
 .rawplan tr.rp-sub td.rp-farm { background: light-dark(#fff3b0, #3f3f12); }
+
+.summary .c-mship { background: light-dark(#f6fbf8, #131a16); }
